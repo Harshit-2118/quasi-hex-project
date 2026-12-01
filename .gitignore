@@ -1,0 +1,53 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+
+# ---- Virtual environments ----
+venv/
+.venv/
+ENV/
+env/
+
+# ---- Testing / tooling ----
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+
+# ---- IDE ----
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+
+# ---- Logs ----
+*.log
+flask_out.txt
+flask_err.txt
+
+# ---- One-off scripts from the original build (kept out of history) ----
+write_*.py
+gen_*.py
+!generate_names.py
+fix_*.py
+template_b64.txt
+insert_template.py
+add_hex_route.py
+test_routes.py
+
+# NOTE: quasi_hex_names.db IS committed on purpose — the dictionary must be
+# stable for names to resolve. Do NOT ignore it.

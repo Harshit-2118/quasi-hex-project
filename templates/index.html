@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Quasi-Hex Global Namer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/static/icons/icon-192.png" />
+  <meta name="theme-color" content="#38bdf8" />
+</head>
+<body>
+  <style>
+    html, body, #map { height: 100%; width: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      overflow: hidden;
+    }
+    #map { position: relative; z-index: 1; }
+    .panel {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      padding: 24px;
+      border-radius: 16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      width: 360px;
+      max-width: calc(100vw - 40px);
+      border: 1px solid rgba(255,255,255,0.08);
+      animation: slideIn 0.5s ease-out;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .panel h1 {
+      font-weight: 700;
+      font-size: 1.35rem;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .panel p.subtitle {
+      font-size: 0.85rem;
+      color: #94a3b8;
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+    .name-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+      margin: 12px 0 4px;
+    }
+    .name-box {
+      flex: 1;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 1.05rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      padding: 14px 10px;
+      border-radius: 10px;
+      border: 2px solid #38bdf8;
+      color: #38bdf8;
+      letter-spacing: 1px;
+      text-align: center;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
+      overflow-wrap: anywhere;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .copy-btn {
+      padding: 0 14px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      transition: all 0.2s;
+    }
+    .copy-btn:hover { background: #334155; border-color: #38bdf8; color: #38bdf8; }
+    .coords {
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-bottom: 16px;
+      text-align: center;
+      font-family: 'Courier New', Courier, monospace;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 10px 14px;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 0.9rem;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #f1f5f9;
+      outline: none;
+      transition: border-color 0.2s;
+      min-width: 0;
+    }
+    input[type="text"]:focus { border-color: #38bdf8; }
+    button.primary {
+      padding: 10px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+      background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+      color: white;
+    }
+    button.primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.4);
+    }
+    button.secondary {
+      padding: 10px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      flex: 1;
+    }
+    button.secondary:hover { background: #334155; border-color: #475569; }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 16px 0;
+      padding-top: 16px;
+      border-top: 1px solid #1e293b;
+    }
+    .toggle-row label { font-size: 0.85rem; color: #94a3b8; font-weight: 500; cursor: pointer; }
+    .toggle {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: #334155;
+      transition: 0.3s;
+      border-radius: 24px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px; width: 18px;
+      left: 3px; bottom: 3px;
+      background: white;
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+    input:checked + .slider { background: #38bdf8; }
+    input:checked + .slider:before { transform: translateX(20px); }
+    .hint {
+      font-size: 0.72rem;
+      color: #64748b;
+      margin-top: 14px;
+      line-height: 1.4;
+    }
+    .confidence {
+      font-size: 0.8rem;
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      color: #38bdf8;
+      font-family: 'Courier New', Courier, monospace;
+    }
+    .confidence.unstable { background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.3); color: #f87171; }
+    .zoom-controls {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .zoom-btn {
+      width: 36px; height: 36px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #e2e8f0;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+    }
+    .zoom-btn:hover { background: rgba(30, 41, 59, 0.95); border-color: #38bdf8; }
+    .attribution {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      z-index: 1000;
+      font-size: 0.7rem;
+      color: #64748b;
+      background: rgba(15, 23, 42, 0.6);
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <h1>Quasi-Hex Namer</h1>
+    <p class="subtitle">Three phrases for every location cell</p>
+
+    <div class="name-row">
+      <div id="result" class="name-box">--.--</div>
+      <button class="copy-btn" onclick="copyName()" title="Copy name">Copy</button>
+    </div>
+    <div id="coords" class="coords">Click the map to begin</div>
+
+    <div class="row">
+      <input type="text" id="nameInput" aria-label="Location name" placeholder="Paste a phrase address" />
+      <button class="primary" onclick="lookupName()">Lookup</button>
+    </div>
+    <button class="secondary" onclick="useMyLocation()">My Location</button>
+
+    <div class="toggle-row">
+      <label for="hexToggle">Show grid</label>
+      <label class="toggle">
+        <input type="checkbox" id="hexToggle">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <button class="secondary" onclick="openHexagonView()">Open detailed grid</button>
+
+    <div id="confidence" class="confidence"></div>
+    <p id="gridStatus" class="hint" role="status"></p>
+    <p id="requestStatus" class="hint" role="status"></p>
+
+    <div class="row" style="margin-top: 14px;">
+      <button class="secondary" onclick="exportGeoJSON()">Export GeoJSON</button>
+      <button class="secondary" onclick="exportCSV()">Export CSV</button>
+    </div>
+  </div>
+
+  <div class="zoom-controls">
+    <button class="zoom-btn" onclick="map.zoomIn()">+</button>
+    <button class="zoom-btn" onclick="map.zoomOut()">&minus;</button>
+  </div>
+
+  <div class="attribution">&copy; OpenStreetMap contributors</div>
+
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{{ url_for('static', filename='map-grid.js') }}"></script>
+  <script>
+
+    const map = L.map('map', {
+      minZoom: 1,
+      maxZoom: 19,
+      zoomSnap: 0.1
+    }).setView([20, 0], 2);
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+    }).addTo(map);
+
+    let marker = null;
+    let accuracyCircle = null;
+    let selectionVersion = 0;
+    const toggle = document.getElementById('hexToggle');
+    const setGridVisible = QuasiHexMap.gridOverlay(map, document.getElementById('gridStatus'));
+    const requestStatus = document.getElementById('requestStatus');
+    toggle.addEventListener('change', () => setGridVisible(toggle.checked));
+    setGridVisible(toggle.checked);
+
+    function showResult(lat, lon, name, confidence, distanceToBoundary, accuracyM, stable) {
+      document.getElementById('result').textContent = name;
+      document.getElementById('coords').textContent =
+        lat.toFixed(6) + ', ' + lon.toFixed(6);
+
+      const confDiv = document.getElementById('confidence');
+      confDiv.textContent = confidence === undefined ? 'Address cell center' :
+        'Confidence: ' + Math.round(confidence * 100) + '% | ' +
+        (stable ? 'Stable fix' : 'Uncertain fix') + ' | ±' + accuracyM.toFixed(0) +
+        ' m accuracy | ' + distanceToBoundary.toFixed(1) + ' m to edge';
+      confDiv.className = 'confidence' + (stable === false ? ' unstable' : '');
+
+      if (marker) map.removeLayer(marker);
+      if (accuracyCircle) map.removeLayer(accuracyCircle);
+      const popup = document.createElement('strong');
+      popup.textContent = name;
+      marker = L.marker([lat, lon]).addTo(map).bindPopup(popup).openPopup();
+      if (accuracyM > 0) {
+        accuracyCircle = L.circle([lat, lon], {
+          radius: accuracyM, color: '#38bdf8', fillColor: '#38bdf8',
+          fillOpacity: 0.12, weight: 1,
+        }).addTo(map);
+      }
+      map.setView([lat, lon], Math.max(map.getZoom(), 14));
+
+      // Update URL permalink.
+      const url = new URL(window.location);
+      url.searchParams.set('lat', lat.toFixed(6));
+      url.searchParams.set('lon', lon.toFixed(6));
+      url.searchParams.set('name', name);
+      window.history.replaceState({}, '', url);
+
+    }
+
+    function copyName() {
+      const name = document.getElementById('result').textContent;
+      if (!name || name === '--.--') return;
+      const btn = document.querySelector('.copy-btn');
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(name).then(() => {
+          btn.textContent = 'Copied!';
+          setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+        });
+      }
+    }
+
+    async function selectLocation(path, handleResult, version = ++selectionVersion) {
+      requestStatus.textContent = 'Looking up location…';
+      try {
+        const response = await fetch(path);
+        const data = await response.json();
+        if (version !== selectionVersion) return;
+        if (!response.ok) throw new Error(data.error || 'Location request failed');
+        handleResult(data);
+        requestStatus.textContent = '';
+      } catch (error) {
+        if (version === selectionVersion) requestStatus.textContent = error.message;
+      }
+    }
+
+    function encodeAt(lat, lon, accuracy, version) {
+      const query = new URLSearchParams({ lat, lon, accuracy });
+      return selectLocation('/api/name?' + query, (data) => {
+        showResult(lat, lon, data.name, data.confidence,
+                   data.distance_to_boundary_m, data.accuracy_m, data.stable);
+      }, version);
+    }
+
+    map.on('click', e => encodeAt(e.latlng.lat, e.latlng.lng, 5));
+
+    function lookupName() {
+      const name = document.getElementById('nameInput').value.trim();
+      if (!name) return;
+      selectLocation('/api/lookup?name=' + encodeURIComponent(name), (data) => {
+        showResult(data.lat, data.lon, data.name);
+      });
+    }
+
+    function useMyLocation() {
+      const version = ++selectionVersion;
+      if (!navigator.geolocation) {
+        requestStatus.textContent = 'Geolocation is unavailable.';
+        return;
+      }
+      requestStatus.textContent = 'Getting your location…';
+      navigator.geolocation.getCurrentPosition((pos) => {
+        if (version !== selectionVersion) return;
+        encodeAt(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, version);
+      }, () => {
+        if (version === selectionVersion) requestStatus.textContent = 'Could not access your location.';
+      }, { timeout: 10000 });
+    }
+
+    function openHexagonView() {
+      const center = map.getCenter();
+      const zoom = map.getZoom();
+      const url = '/hex-view?lat=' + center.lat.toFixed(6) +
+                  '&lon=' + QuasiHexMap.wrapLongitude(center.lng).toFixed(6) +
+                  '&zoom=' + Math.max(18, Math.round(zoom)) +
+                  '&buffer_km=2';
+      window.open(url, '_blank', 'noopener');
+    }
+
+    function exportGeoJSON() {
+      window.open('/api/export/geojson?' + QuasiHexMap.viewportQuery(map), '_blank', 'noopener');
+    }
+
+    function exportCSV() {
+      window.open('/api/export/csv?' + QuasiHexMap.viewportQuery(map), '_blank', 'noopener');
+    }
+
+    // ------------------------------------------------------------------
+    // Initialize from URL permalink: ?name=... or ?lat=..&lon=..
+    // ------------------------------------------------------------------
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlName = urlParams.get('name');
+    const urlLat = urlParams.get('lat');
+    const urlLon = urlParams.get('lon');
+
+    if (urlName) {
+      document.getElementById('nameInput').value = urlName;
+      lookupName();
+    } else if (urlLat && urlLon) {
+      encodeAt(parseFloat(urlLat), parseFloat(urlLon), 5);
+    }
+
+    // Register service worker for PWA offline support.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/service-worker.js')
+        .then(reg => console.log('SW registered:', reg.scope))
+        .catch(err => console.log('SW registration failed:', err));
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# Runtime dependencies (production)
+flask>=3.0
+pyyaml>=6.0
+gunicorn>=21.2

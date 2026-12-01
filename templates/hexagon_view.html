@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quasi-Hex: Address Grid</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/static/icons/icon-192.png" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #map { height: 100%; width: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      overflow: hidden;
+    }
+    #map { position: relative; z-index: 1; }
+
+    .panel {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(12px);
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+      width: 340px;
+      max-width: calc(100vw - 32px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .panel h1 {
+      font-weight: 700;
+      font-size: 1.25rem;
+      margin-bottom: 4px;
+      background: linear-gradient(135deg, #f87171 0%, #fbbf24 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .panel p.subtitle {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid #1e293b;
+      font-size: 0.85rem;
+    }
+    .info-row:last-of-type { border-bottom: none; }
+    .info-label { color: #94a3b8; white-space: nowrap; }
+    .info-value {
+      color: #f1f5f9;
+      font-family: "Courier New", Courier, monospace;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+    .cell-box {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 2px solid #f87171;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      color: #f87171;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .cell-box.empty { border-color: #334155; color: #64748b; font-weight: 400; letter-spacing: 0; }
+    .cell-meta {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      text-align: center;
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 10px 16px;
+      margin-top: 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn.secondary {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+    }
+    .btn.secondary:hover { background: #334155; border-color: #475569; }
+    .hint {
+      font-size: 0.72rem;
+      color: #64748b;
+      margin-top: 12px;
+      line-height: 1.5;
+    }
+    .zoom-controls {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .zoom-btn {
+      width: 36px; height: 36px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #e2e8f0;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+    }
+    .zoom-btn:hover { background: rgba(30, 41, 59, 0.95); border-color: #f87171; }
+    .legend {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+    .legend .row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+    .legend .swatch {
+      width: 14px; height: 14px; border-radius: 3px;
+      display: inline-block;
+    }
+    .attribution {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      z-index: 1000;
+      font-size: 0.7rem;
+      color: #64748b;
+      background: rgba(15, 23, 42, 0.6);
+      padding: 2px 6px;
+      border-top-left-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <h1>Address Grid</h1>
+    <p class="subtitle">{{ center_lat|round(6) }}, {{ center_lon|round(6) }}</p>
+    <div class="info-row">
+      <span class="info-label">Zoom</span>
+      <span class="info-value"><span id="zoomDisplay">{{ zoom }}</span> / {{ max_zoom }}</span>
+    </div>
+
+    <div id="cellName" class="cell-box empty" role="status">Click the map to name a cell</div>
+    <div id="cellMeta" class="cell-meta"></div>
+
+    <a href="/" class="btn secondary">&larr; Back to Main Map</a>
+
+    <p id="gridStatus" class="hint" role="status"></p>
+  </div>
+
+  <div id="map"></div>
+
+  <div class="zoom-controls">
+    <button class="zoom-btn" onclick="map.zoomIn()" title="Zoom In">+</button>
+    <button class="zoom-btn" onclick="map.zoomOut()" title="Zoom Out">&minus;</button>
+  </div>
+
+  <div class="legend">
+    <div class="row"><span class="swatch" style="background:rgba(248,113,113,0.35);border:1px solid #f87171"></span> Address boundaries (zoom 18+)</div>
+    <div class="row"><span class="swatch" style="background:rgba(56,189,248,0.25);border:1px solid #38bdf8"></span> Hexagonal preview</div>
+  </div>
+
+  <div class="attribution">&copy; OpenStreetMap contributors</div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{{ url_for('static', filename='map-grid.js') }}"></script>
+  <script>
+    const center = [{{ center_lat|tojson }}, {{ center_lon|tojson }}];
+    const minZoom = {{ min_zoom }};
+    const maxZoom = {{ max_zoom }};
+    const map = L.map('map', {
+      minZoom, maxZoom, zoomSnap: 0.5, zoomControl: false,
+    }).setView(center, {{ zoom }});
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+    }).addTo(map);
+    QuasiHexMap.gridOverlay(map, document.getElementById('gridStatus'))(true);
+    map.on('zoomend', () => {
+      document.getElementById('zoomDisplay').textContent = map.getZoom().toFixed(1);
+    });
+
+    const cellBox = document.getElementById('cellName');
+    const cellMeta = document.getElementById('cellMeta');
+    let highlight;
+    let selection;
+
+    map.on('click', async ({ latlng }) => {
+      selection?.abort();
+      const request = new AbortController();
+      selection = request;
+      highlight?.remove();
+      cellBox.textContent = 'Looking up cell…';
+      cellBox.className = 'cell-box';
+      cellMeta.textContent = '';
+      try {
+        const query = new URLSearchParams({ lat: latlng.lat, lon: latlng.lng });
+        const response = await fetch('/api/name?' + query, { signal: request.signal });
+        const data = await response.json();
+        if (request.signal.aborted) return;
+        if (!response.ok) throw new Error(data.error || 'Lookup failed');
+        highlight = QuasiHexMap.rectangle(map, data.cell_bounds, {
+          color: '#fbbf24', weight: 2.5, fillOpacity: 0.25, interactive: false,
+        }).addTo(map);
+        cellBox.textContent = data.name;
+        cellMeta.textContent = 'Confidence: ' + Math.round(data.confidence * 100) + '% · ' +
+          data.distance_to_boundary_m.toFixed(1) + ' m to edge · ±' +
+          data.accuracy_m.toFixed(0) + ' m assumed accuracy';
+      } catch (error) {
+        if (request.signal.aborted) return;
+        cellBox.textContent = 'Cell lookup failed';
+        cellBox.className = 'cell-box empty';
+        cellMeta.textContent = error.message;
+      }
+    });
+
+    L.circleMarker(center, {
+      radius: 5, color: '#fbbf24', fillColor: '#fbbf24', fillOpacity: 0.9, weight: 2,
+      interactive: false,
+    }).addTo(map);
+  </script>
+</body>
+</html>

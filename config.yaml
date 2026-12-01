@@ -1,0 +1,35 @@
+# Quasi-Hex Global Namer Configuration
+# Copy this file and edit values as needed for your deployment.
+
+grid:
+  # Historical side parameter in meters (5 m gives an 8.66 m row pitch)
+  cell_side_meters: 5.0
+  # Number of name parts per encoded name (3 = e.g. "clamrotoparthashbubblevo")
+  parts_per_name: 3
+  # Hysteresis buffer in meters. When tracking a GPS stream, a new cell is
+  # only adopted after the position is this far INSIDE the new cell, so a
+  # wobbling fix at a cell edge does not flip between two names.
+  hysteresis_meters: 2.0
+
+database:
+  # Path to the SQLite name-parts dictionary
+  db_path: "quasi_hex_names.db"
+  # Path to the quirky base words file (used by generate_names.py)
+  words_file: "quirky_bases.txt"
+
+naming:
+  # Length limits for fused name parts. These must match the values the
+  # dictionary was generated with (see `python generate_names.py --help`).
+  min_part_length: 6
+  max_part_length: 8
+
+reverse_geocoding:
+  # Enable only if the deployment meets the public Nominatim usage policy.
+  enabled: false
+
+server:
+  # Development server settings (python app.py).
+  # Production deployments should use gunicorn (see Dockerfile).
+  host: "127.0.0.1"
+  port: 5000
+  debug: false

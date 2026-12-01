@@ -1,3 +1,163 @@
-# Quasi-Hex
+# Quasi-Hex Global Namer
 
-Publication in progress.
+Quasi-Hex turns coordinates into three quirky, reversible phrases. For example, `40.7128, -74.0060` encodes to **`fishing walrus / merrily jumping halibut / steadily applauding boulder`**. Decoding returns the address cell center. Older addresses such as `clamrotoparthashbubblevo` still resolve to the same cell.
+
+The Python encoder and bundled SQLite dictionary work locally without an API key. A Flask API and two Leaflet map views expose the same locations and boundaries. The encoder reports how close a GPS fix is to a cell edge, and a stateful tracking encoder can hold the previous name through small jumps at a boundary.
+
+## Demo
+
+![Phrase lookup on the live map](screenshots/main-map.jpg)
+
+The [animated walkthrough](screenshots/walkthrough.gif) shows phrase lookup, the address grid, a cell click, and a CLI dwell summary. It uses captured browser states and actual CLI output. The sample track covers a stationary 10-second interval.
+
+| Address boundaries and cell selection | Dwell analysis |
+|---|---|
+| ![Selected cell with its phrase address](screenshots/hexagon-view.jpg) | ![CLI dwell report](screenshots/dwell-cli.png) |
+
+## Evaluation
+
+The default phrase banks use **100% of their defined address space**. The product `161 × 135,301 × 312,203` equals the default grid's **6,800,861,874,583 cells**. Address assignments reverse to the same cell indexes.
+
+The motion tracker was evaluated against fixed tracking and H3 on identical synthetic traces and two real phone recordings. Lower dwell error is better. Each grid is scored against its own reference cell assignments.
+
+| Evaluation | Fixed Quasi-Hex | Adaptive Quasi-Hex | H3 r13, two-fix filter | H3 r12, coarser cells |
+|---|---:|---:|---:|---:|
+| Synthetic walking dwell error, seed 42 | 39.79% | 31.81% | 42.85% | 15.35% |
+| Real walking dwell error | 61.54% | 39.05% | 52.07% | 22.49% |
+| Real stop dwell error | 25.00% | 25.00% | 81.03% | 1.72% |
+
+On the real tracks, adaptive tracking missed 21 of 37 walking transitions, compared with 32 for fixed tracking. Supplying an independently surveyed stop reduced Quasi-Hex stop dwell error to 0%, with adaptive walking misses still at 21. Fixed tracking also reached 0% stop error with the same stop information. The zero-error result depends on that extra location information. The real evaluation scores 116 stopped seconds and 169 walking seconds from two phones on one route. H3 r12's larger cells give it a different spatial scale.
+
+See the [synthetic benchmark](docs/DWELL_BENCHMARK.md) and [real GPS benchmark](docs/REAL_DWELL_BENCHMARK.md) for methodology, results, limitations, data attribution, and reproduction commands.
+
+## Quick start
+
+From the repository root, use Python 3.10 or newer.
+
+**Windows PowerShell**
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe app.py
+```
+
+**macOS or Linux**
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python app.py
+```
+
+Open `http://127.0.0.1:5000`. Click the map to name a cell, look up a name, or turn on **Show grid**. Blue hexagons are a zoomed-out preview. Starting at zoom 18, red rectangles trace the actual address boundaries. **Open detailed grid** opens a close-up where clicking a location outlines the exact encoder cell.
+
+The web map loads Leaflet and OpenStreetMap tiles over the network. Its installable app shell has a service worker. Fully offline encoding and lookup are available through the Python library and CLI.
+
+### CLI and Docker
+
+Use the Python executable from your virtual environment for these commands:
+
+```bash
+python quasi_hex_cli.py encode 40.7128 -74.0060 --accuracy 5 --json
+python quasi_hex_cli.py decode "fishing walrus / merrily jumping halibut / steadily applauding boulder" --json
+python quasi_hex_cli.py info
+```
+
+```bash
+docker build -t quasi-hex .
+docker run --rm -p 5000:5000 quasi-hex
+```
+
+The Docker image runs Gunicorn and probes `/api/health`.
+
+### GPS dwell time by cell
+
+Pass one track as a UTF-8 CSV with `timestamp_s`, `lat`, `lon`, and optional `accuracy_m`. Use strictly increasing elapsed seconds or Unix timestamps in seconds. Blank or omitted accuracy defaults to 5 m.
+
+```csv
+timestamp_s,lat,lon,accuracy_m
+0,40.71283361,-74.00595517,2
+5,40.71283361,-74.00595517,2
+10,40.71283361,-74.00595517,2
+```
+
+```bash
+python quasi_hex_cli.py dwell track.csv --json
+```
+
+The command assigns each interval to the tracked cell at its starting fix. It reports dwell seconds and uncertain seconds by phrase address, plus counts of tracked and uncertain transitions and time classified as moving. The tracker keeps the configured boundary buffer when stopped and uses one quarter of it during detected movement. With the default config, the buffer drops from 2 m to 0.5 m while moving.
+
+Intervals longer than 30 seconds are skipped and reset the tracker. Override that threshold with `--max-gap-seconds`. The final fix adds no duration on its own. The same analysis is available in Python as `quasi_hex_dwell.dwell_by_cell`.
+
+If you have independently known stop locations, pass a CSV with `lat` and `lon` columns:
+
+```bash
+python quasi_hex_cli.py dwell track.csv --stop-anchors stops.csv --json
+```
+
+The optional stop matching uses repeated quiet fixes near a unique supplied location and reports `anchored_seconds`. The report can use later fixes to confirm an earlier part of the same stop. Moving fixes keep their tracked assignments. If only biased GPS readings are available, the tracker can still settle in a neighboring cell.
+
+For comparisons with H3, see the [synthetic dwell benchmark](docs/DWELL_BENCHMARK.md) and [real GPS benchmark](docs/REAL_DWELL_BENCHMARK.md).
+
+## How the addressing works
+
+1. **Locate the cell.** A fixed grid of staggered latitude rows gives each rectangular cell a dense integer index. With the shipped settings there are 6,800,861,874,583 indexes. The historical `cell_side_meters: 5.0` setting gives an approximately 8.66 m row pitch and nominal 75 m² interior slots. Cell dimensions vary near the poles and at the longitude seam.
+2. **Encode the index.** Reversible modular arithmetic permutes the grid indexes. Three mixed-radix digits choose one phrase from each position’s word bank. The default banks contain **161 × 135,301 × 312,203 = 6,800,861,874,583** combinations, exactly the size of the grid. Every valid combination of phrases from those three banks names one cell. The phrase nouns were selected from `quirky_bases.txt` and are frozen in order for phrase format v1.
+3. **Interpret the GPS fix.** The confidence score is a heuristic derived from the reported accuracy and distance to the nearest boundary. A fix is stable when its accuracy radius fits inside the cell and it is beyond the hysteresis buffer. `TrackingEncoder` can retain the previous name until a nearby fix moves far enough into its new cell.
+
+For the math, performance notes, and limitations, see [design notes](docs/DESIGN.md).
+
+### Address space and related systems
+
+| System | Address format | Grid | Unused combinations |
+|---|---|---|---|
+| Quasi-Hex | Three phrases (eight words total) | 6,800,861,874,583 cells in the default grid | **0** across the three defined phrase banks |
+| what3words | Three words | About 57 trillion 3 m × 3 m squares | **Estimated 7 trillion (about 11%)** of 64 trillion possible three-word combinations |
+
+**Quasi-Hex math.** The three phrase banks contain 161, 135,301, and 312,203 choices. Their product is `161 × 135,301 × 312,203 = 6,800,861,874,583`. The mixed-radix encoder maps these combinations one-to-one to the default grid, so `6,800,861,874,583 / 6,800,861,874,583 = 100%`. A phrase substitution that stays within the same bank can therefore resolve to a different cell. [Design notes](docs/DESIGN.md#2-phrase-addresses-and-legacy-compact-names)
+
+**what3words estimate.** Using the company's rounded figures, `64 trillion − 57 trillion ≈ 7 trillion` and `7 / 64 ≈ 10.9%`. This estimates spare capacity from the published totals. [what3words on its address capacity](https://support.what3words.com/en/articles/1520514)
+
+[H3](https://h3geo.org/docs/) is a hierarchical spatial index originally developed at Uber. Quasi-Hex explores local, reversible phrase addresses and makes GPS uncertainty visible in a fixed-resolution grid.
+
+## API
+
+```bash
+curl "http://127.0.0.1:5000/api/name?lat=40.7128&lon=-74.0060&accuracy=5"
+curl --get --data-urlencode "name=fishing walrus / merrily jumping halibut / steadily applauding boulder" "http://127.0.0.1:5000/api/lookup"
+```
+
+Use `curl.exe` in Windows PowerShell if `curl` resolves to an alias.
+
+| Endpoint | Behavior |
+|---|---|
+| `GET /api/name?lat=…&lon=…&accuracy=…` | Returns the name, cell center, boundaries, and GPS confidence. Accuracy defaults to 5 m and must be finite and non-negative. Longitudes wrap. |
+| `GET /api/lookup?name=…` | Returns the center and bounds for a slash-separated phrase address or a legacy compact name. Accepts case and whitespace variations. |
+| `POST /api/batch` | Accepts a `points` array of up to 1,000 coordinate objects. Each result includes its input index and either an address or an error. |
+| `GET /api/grid?south=…&west=…&north=…&east=…` | Returns rectangles that intersect the viewport. Bounds are `[south, west, north, east]`. |
+| `GET /api/export/geojson` and `GET /api/export/csv` | Use the same viewport parameters and export cells whose centers are inside the bounds. GeoJSON uses `[lon, lat]` point coordinates. |
+| `GET /api/health` | Returns app, phrase, and dictionary versions, plus the number of valid phrase addresses. |
+| `GET /api/place?lat=…&lon=…` | Optional reverse lookup via public Nominatim. Returns HTTP 404 by default. |
+
+For viewport requests, set `west > east` to cross the antimeridian. The grid and exports return up to 3,000 cells and indicate whether results were truncated. CSV exposes this via `X-Truncated`.
+
+API responses, GeoJSON properties, and CLI JSON use `name` for the phrase address and `compact_name` for its legacy alias. CSV exports the phrase address in its `name` column. The Python library exposes `lat_lon_to_phrase_name` for phrase addresses and accepts either format in `name_to_lat_lon`.
+
+## Configuration and tests
+
+The CLI and web app read `config.yaml`. Relative dictionary paths resolve next to the config file. Keep the shipped grid, phrase vocabulary, and dictionary together to preserve v1 addresses. A custom grid can have a different cell count, so its phrase format uses only the combinations that correspond to its cell indexes. Changing grid geometry changes what the addresses resolve to. A config with insufficient compact dictionary capacity fails instead of producing duplicate names.
+
+Reverse geocoding is off by default. For a deployment that meets the provider's usage policy, set `reverse_geocoding.enabled: true` in `config.yaml` and restart the app. The map leaves reverse lookup to callers of `/api/place`. [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest
+ruff check .
+```
+
+The tests cover encoding and decoding, dictionary integrity, GPS hysteresis, API validation, cell geometry, viewport exports, and the CLI. The GitHub Actions workflow runs lint and tests on Linux with Python 3.10 and 3.12.
+
+A fresh Windows virtual environment on Python 3.13.9 passed all 94 tests, Ruff, and dependency consistency checks. Live browser checks verified tiles, phrase lookup, and cell selection. Docker and the Linux CI matrix still need execution in their target environments.
+
+[MIT License](LICENSE)
