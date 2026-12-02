@@ -3,7 +3,8 @@
 import argparse
 import json
 import time
-from urllib.error import HTTPError, URLError
+from http.client import HTTPException
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -30,7 +31,7 @@ def check_demo(base_url, wait_seconds=90):
             assert health["status"] == "ok"
             assert health["phrase_combinations"] == 6_800_861_874_583
             break
-        except (URLError, TimeoutError, AssertionError):
+        except (OSError, HTTPException, AssertionError):
             if time.monotonic() >= deadline:
                 raise
             time.sleep(1)
