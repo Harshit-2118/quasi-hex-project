@@ -6,6 +6,8 @@ The Python encoder and bundled SQLite dictionary work locally without an API key
 
 ## Demo
 
+**[Try the live demo](https://quasi-hex-demo.onrender.com)** — click the map or look up a phrase address.
+
 [Deploy a free live demo on Render](https://render.com/deploy?repo=https://github.com/Harshit-2118/quasi-hex-project). See [deployment instructions and verification](docs/DEPLOYMENT.md). The Free plan sleeps when idle, so a first visit can take time to wake the service.
 
 ![Phrase lookup on the live map](screenshots/main-map.jpg)
@@ -160,6 +162,6 @@ ruff check .
 
 The tests cover encoding and decoding, dictionary integrity, GPS hysteresis, API validation, cell geometry, viewport exports, and the CLI. The GitHub Actions workflow runs lint and tests on Linux with Python 3.10 and 3.12, plus Docker build and smoke checks.
 
-A fresh Windows virtual environment on Python 3.13.9 passed all 94 tests, Ruff, and dependency consistency checks. The published Linux CI matrix passed on Python 3.10 and 3.12. Local browser checks verified tiles, phrase lookup, and cell selection. Check the latest GitHub Actions run for the current Docker verification result; a public demo must also be checked in its hosted browser environment.
+A fresh Windows virtual environment on Python 3.13.9 passed all 94 tests, Ruff, and dependency consistency checks. The published Linux CI matrix passed on Python 3.10 and 3.12. Local browser checks verified tiles, phrase lookup, and cell selection. All 97 tests passed in Linux CI, and Docker builds, HTTP smoke checks, and container health checks passed on ports 5000 and 10000. The Render demo was verified on December 2, 2026, with live tiles, phrase lookup, map clicks, and detailed cell selection.
 
 [MIT License](LICENSE)

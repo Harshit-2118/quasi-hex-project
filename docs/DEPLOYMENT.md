@@ -1,5 +1,20 @@
 # Live demo deployment
 
+## Current public demo
+
+[Open Quasi-Hex](https://quasi-hex-demo.onrender.com)
+
+The current demo runs the Docker image from commit 6997603 on the Free plan
+in Singapore. It was created directly through the Render integration. Automatic
+redeploys are disabled, so a GitHub push alone does not update the live demo.
+Use Manual Deploy in the Render Dashboard after the new commit passes CI.
+Render currently uses its default TCP readiness check. The application HTTP
+health endpoint and full smoke checks were verified separately after deployment.
+The Blueprint below is available for reproducible deployments of another instance.
+
+On December 2, 2026, live HTTP smoke checks passed. Browser checks verified OSM
+tiles, phrase lookup, map clicks, and exact cell outlines in the detailed view.
+
 ## Render free web service
 
 [Deploy to Render](https://render.com/deploy?repo=https://github.com/Harshit-2118/quasi-hex-project)
