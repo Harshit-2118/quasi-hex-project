@@ -6,6 +6,39 @@ on:
   pull_request:
 
 jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        container-port: [5000, 10000]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build --pull -t quasi-hex:test .
+      - name: Start container without root or writable application files
+        run: |
+          docker run -d --name quasi-hex --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -e PORT=${{ matrix.container-port }} \
+            -p 127.0.0.1:18080:${{ matrix.container-port }} quasi-hex:test
+          test "$(docker inspect --format '{{.Config.User}}' quasi-hex)" = '10001:10001'
+      - name: Check map routes, addressing, geometry, and validation over HTTP
+        run: python3 tools/smoke_demo.py http://127.0.0.1:18080
+      - name: Check container health probe
+        run: |
+          for attempt in $(seq 1 60); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' quasi-hex)
+            if [ "$status" = healthy ]; then exit 0; fi
+            if [ "$status" = unhealthy ]; then exit 1; fi
+            sleep 1
+          done
+          exit 1
+      - name: Container logs
+        if: always()
+        run: docker logs quasi-hex
+      - name: Stop container
+        if: always()
+        run: docker rm -f quasi-hex
   test:
     runs-on: ubuntu-latest
     strategy:

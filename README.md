@@ -6,6 +6,8 @@ The Python encoder and bundled SQLite dictionary work locally without an API key
 
 ## Demo
 
+[Deploy a free live demo on Render](https://render.com/deploy?repo=https://github.com/Harshit-2118/quasi-hex-project). See [deployment instructions and verification](docs/DEPLOYMENT.md). The Free plan sleeps when idle, so a first visit can take time to wake the service.
+
 ![Phrase lookup on the live map](screenshots/main-map.jpg)
 
 The [animated walkthrough](screenshots/walkthrough.gif) shows phrase lookup, the address grid, a cell click, and a CLI dwell summary. It uses captured browser states and actual CLI output. The sample track covers a stationary 10-second interval.
@@ -69,7 +71,7 @@ docker build -t quasi-hex .
 docker run --rm -p 5000:5000 quasi-hex
 ```
 
-The Docker image runs Gunicorn and probes `/api/health`.
+The Docker image runs Gunicorn as an unprivileged user and probes `/api/health`. Both use the `PORT` environment variable (default 5000). GitHub CI builds the image and checks HTTP behavior and container health on ports 5000 and 10000. See [Docker verification](docs/DEPLOYMENT.md#docker-verification).
 
 ### GPS dwell time by cell
 
@@ -156,8 +158,8 @@ python -m pytest
 ruff check .
 ```
 
-The tests cover encoding and decoding, dictionary integrity, GPS hysteresis, API validation, cell geometry, viewport exports, and the CLI. The GitHub Actions workflow runs lint and tests on Linux with Python 3.10 and 3.12.
+The tests cover encoding and decoding, dictionary integrity, GPS hysteresis, API validation, cell geometry, viewport exports, and the CLI. The GitHub Actions workflow runs lint and tests on Linux with Python 3.10 and 3.12, plus Docker build and smoke checks.
 
-A fresh Windows virtual environment on Python 3.13.9 passed all 94 tests, Ruff, and dependency consistency checks. Live browser checks verified tiles, phrase lookup, and cell selection. Docker and the Linux CI matrix still need execution in their target environments.
+A fresh Windows virtual environment on Python 3.13.9 passed all 94 tests, Ruff, and dependency consistency checks. The published Linux CI matrix passed on Python 3.10 and 3.12. Local browser checks verified tiles, phrase lookup, and cell selection. Check the latest GitHub Actions run for the current Docker verification result; a public demo must also be checked in its hosted browser environment.
 
 [MIT License](LICENSE)
