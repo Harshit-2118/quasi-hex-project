@@ -36,6 +36,7 @@ import yaml
 from flask import Flask, jsonify, render_template, request, send_from_directory
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from compound_names import ADDRESS_VERSION, VOCABULARY_SIZE
 from phrase_names import PHRASE_VERSION
 from quasi_hex_grid import DICT_VERSION, CellResult, QuasiHexGrid, __version__
 
@@ -79,7 +80,9 @@ def result_payload(result: CellResult, lat: float | None = None, lon: float | No
     """CellResult -> JSON payload (shared by /api/name and /api/batch)."""
     payload = result.to_dict()
     payload["compact_name"] = result.name
-    payload["name"] = grid.cell_index_to_phrase_name(result.cell_index)
+    payload["legacy_phrase_name"] = grid.cell_index_to_phrase_name(result.cell_index)
+    payload["address_version"] = ADDRESS_VERSION
+    payload["name"] = grid.cell_index_to_address(result.cell_index)
     if lat is not None:
         payload["lat"] = lat
         payload["lon"] = lon
@@ -224,8 +227,10 @@ def api_lookup():
         cell_index = grid.name_to_cell_index(name, NAME_PARTS)
         lat, lon = grid.cell_index_to_lat_lon(cell_index)
         return jsonify({
-            "name": grid.cell_index_to_phrase_name(cell_index),
+            "name": grid.cell_index_to_address(cell_index),
             "compact_name": grid.cell_index_to_name(cell_index, NAME_PARTS),
+            "legacy_phrase_name": grid.cell_index_to_phrase_name(cell_index),
+            "address_version": ADDRESS_VERSION,
             "lat": lat,
             "lon": lon,
             "cell_index": cell_index,
@@ -282,7 +287,7 @@ def api_export_geojson():
     features = [
         {
             "type": "Feature",
-            "properties": {"name": grid.cell_index_to_phrase_name(idx),
+            "properties": {"name": grid.cell_index_to_address(idx),
                            "compact_name": grid.cell_index_to_name(idx, NAME_PARTS),
                            "cell_index": idx, "lat": clat, "lon": clon},
             "geometry": {"type": "Point", "coordinates": [clon, clat]},
@@ -308,7 +313,7 @@ def api_export_csv():
 
     lines = ["name,cell_index,lat,lon"]
     for idx, _, clat, clon in cells:
-        name = grid.cell_index_to_phrase_name(idx)
+        name = grid.cell_index_to_address(idx)
         lines.append(f"{name},{idx},{clat:.12f},{clon:.12f}")
     return "\n".join(lines), 200, {
         "Content-Type": "text/csv; charset=utf-8",
@@ -337,6 +342,9 @@ def api_health():
         "version": __version__,
         "dict_version": DICT_VERSION,
         "phrase_version": PHRASE_VERSION,
+        "address_version": ADDRESS_VERSION,
+        "compound_vocabulary_size": VOCABULARY_SIZE,
+        "compound_capacity": VOCABULARY_SIZE ** 3,
         "phrase_combinations": grid.total_cells,
         "name_parts": len(NAME_PARTS),
         "total_cells": grid.total_cells,

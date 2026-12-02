@@ -334,7 +334,7 @@ def dwell_by_cell(
         previous = current
 
     cells = tuple(
-        CellDwell(index, grid.cell_index_to_phrase_name(index), seconds, uncertain.get(index, 0.0))
+        CellDwell(index, grid.cell_index_to_address(index), seconds, uncertain.get(index, 0.0))
         for index, seconds in sorted(dwell.items(), key=lambda item: (-item[1], item[0]))
     )
     return DwellReport(

@@ -1,0 +1,2 @@
+compound_words_v2.txt text eol=lf
+docs/benchmark-results/**/*.json text eol=lf

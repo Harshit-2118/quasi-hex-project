@@ -1,16 +1,20 @@
 # Quasi-Hex Global Namer
 
-Quasi-Hex turns coordinates into three quirky, reversible phrases. For example, `40.7128, -74.0060` encodes to **`fishing walrus / merrily jumping halibut / steadily applauding boulder`**. Decoding returns the address cell center. Older addresses such as `clamrotoparthashbubblevo` still resolve to the same cell.
+Quasi-Hex turns coordinates into three short, quirky compound names. For example, `40.7128, -74.0060` becomes **`cheddarpuma.happyonyx.toffeelantern`**. Names reverse to the same address cell. The older eight-word phrase and compact aliases still resolve exactly. See [naming v2 and compatibility](docs/NAMING_V2.md).
 
 The Python encoder and bundled SQLite dictionary work locally without an API key. A Flask API and two Leaflet map views expose the same locations and boundaries. The encoder reports how close a GPS fix is to a cell edge, and a stateful tracking encoder can hold the previous name through small jumps at a boundary.
 
 ## Demo
 
+The hosted demo currently uses legacy v1 naming; this repository's default is compound v2. Auto-deploy is off, so publishing code does not update the hosted demo.
+
 **[Try the live demo](https://quasi-hex-demo.onrender.com)** — click the map or look up a phrase address.
 
 [Deploy a free live demo on Render](https://render.com/deploy?repo=https://github.com/Harshit-2118/quasi-hex-project). See [deployment instructions and verification](docs/DEPLOYMENT.md). The Free plan sleeps when idle, so a first visit can take time to wake the service.
 
-![Phrase lookup on the live map](screenshots/main-map.jpg)
+The screenshots and walkthrough below show legacy v1 naming.
+
+![Legacy phrase lookup on the map](screenshots/main-map.jpg)
 
 The [animated walkthrough](screenshots/walkthrough.gif) shows phrase lookup, the address grid, a cell click, and a CLI dwell summary. It uses captured browser states and actual CLI output. The sample track covers a stationary 10-second interval.
 
@@ -22,7 +26,7 @@ The [animated walkthrough](screenshots/walkthrough.gif) shows phrase lookup, the
 
 The tracker adds conservative stop recovery and optional **independent-stop bias calibration**. GPS-only Quasi-Hex scores are preserved. With the same known stop, calibration reduces walking misses from **21/37 to 19/37**, dwell error from **37.28% to 36.69%**, and false switches from **19 to 18**; anchored stop error stays at 0%. Persistent GPS-only stop bias remains unresolved. See [the revised comparison, rejected approaches, and r12 explanation](docs/TRACKER_IMPROVEMENTS.md).
 
-The default phrase banks use **100% of their defined address space**. The product `161 × 135,301 × 312,203` equals the default grid's **6,800,861,874,583 cells**. Address assignments reverse to the same cell indexes.
+The preserved **legacy v1** phrase banks use **100% of their defined address space**. Current v2 uses 18,947 compound tokens with **99.98678%** utilization of possible triples. The product `161 × 135,301 × 312,203` equals the default grid's **6,800,861,874,583 cells**. Address assignments reverse to the same cell indexes.
 
 The same adaptive motion detector and cell-switching policy now run on Quasi-Hex and H3. Every method receives identical synthetic and real GPS traces. On the two real phone recordings, the GPS-only results are:
 
@@ -61,7 +65,7 @@ python3 -m venv .venv
 .venv/bin/python app.py
 ```
 
-Open `http://127.0.0.1:5000`. Click the map to name a cell, look up a name, or turn on **Show grid**. Blue hexagons are a zoomed-out preview. Starting at zoom 18, red rectangles trace the actual address boundaries. **Open detailed grid** opens a close-up where clicking a location outlines the exact encoder cell.
+Open `http://127.0.0.1:5000`. Click the map to get three compounds, look up a current or legacy name, or turn on **Show grid**. Blue hexagons are a zoomed-out preview. Starting at zoom 18, red rectangles trace the actual address boundaries. **Open detailed grid** opens a close-up where clicking a location outlines the exact encoder cell.
 
 The web map loads Leaflet and OpenStreetMap tiles over the network. Its installable app shell has a service worker. Fully offline encoding and lookup are available through the Python library and CLI.
 
@@ -122,7 +126,7 @@ For comparisons with H3, see the [synthetic dwell benchmark](docs/DWELL_BENCHMAR
 ## How the addressing works
 
 1. **Locate the cell.** A fixed grid of staggered latitude rows gives each rectangular cell a dense integer index. With the shipped settings there are 6,800,861,874,583 indexes. The historical `cell_side_meters: 5.0` setting gives an approximately 8.66 m row pitch and nominal 75 m² interior slots. Cell dimensions vary near the poles and at the longitude seam.
-2. **Encode the index.** Reversible modular arithmetic permutes the grid indexes. Three mixed-radix digits choose one phrase from each position’s word bank. The default banks contain **161 × 135,301 × 312,203 = 6,800,861,874,583** combinations, exactly the size of the grid. Every valid combination of phrases from those three banks names one cell. The phrase nouns were selected from `quirky_bases.txt` and are frozen in order for phrase format v1.
+2. **Encode the index.** V2 reversibly permutes the index and selects three words from the frozen 18,947-entry compound vocabulary. Its capacity is 6,801,760,964,123 triples, with 899,089,540 unused (about 0.01322%). The older mixed-radix phrase encoder remains available for exact v1 compatibility. [Naming details](docs/NAMING_V2.md)
 3. **Interpret the GPS fix.** The confidence score is a heuristic derived from the reported accuracy and distance to the nearest boundary. A fix is stable when its accuracy radius fits inside the cell and it is beyond the hysteresis buffer. `TrackingEncoder` can retain the previous name until a nearby fix moves far enough into its new cell.
 
 For the math, performance notes, and limitations, see [design notes](docs/DESIGN.md).
@@ -131,10 +135,11 @@ For the math, performance notes, and limitations, see [design notes](docs/DESIGN
 
 | System | Address format | Grid | Unused combinations |
 |---|---|---|---|
-| Quasi-Hex | Three phrases (eight words total) | 6,800,861,874,583 cells in the default grid | **0** across the three defined phrase banks |
+| Quasi-Hex v2 | Three compound tokens | 6,800,861,874,583 default cells | 899,089,540 of 6,801,760,964,123 triples (about 0.01322%) |
+| Quasi-Hex legacy v1 | Three phrases (eight words total) | 6,800,861,874,583 cells in the default grid | **0** across the three defined phrase banks |
 | what3words | Three words | About 57 trillion 3 m × 3 m squares | **Estimated 7 trillion (about 11%)** of 64 trillion possible three-word combinations |
 
-**Quasi-Hex math.** The three phrase banks contain 161, 135,301, and 312,203 choices. Their product is `161 × 135,301 × 312,203 = 6,800,861,874,583`. The mixed-radix encoder maps these combinations one-to-one to the default grid, so `6,800,861,874,583 / 6,800,861,874,583 = 100%`. A phrase substitution that stays within the same bank can therefore resolve to a different cell. [Design notes](docs/DESIGN.md#2-phrase-addresses-and-legacy-compact-names)
+**Legacy v1 math.** The three phrase banks contain 161, 135,301, and 312,203 choices. Their product is `161 × 135,301 × 312,203 = 6,800,861,874,583`. The mixed-radix encoder maps these combinations one-to-one to the default grid, so `6,800,861,874,583 / 6,800,861,874,583 = 100%`. A phrase substitution that stays within the same bank can therefore resolve to a different cell. [Design notes](docs/DESIGN.md#2-phrase-addresses-and-legacy-compact-names)
 
 **what3words estimate.** Using the company's rounded figures, `64 trillion − 57 trillion ≈ 7 trillion` and `7 / 64 ≈ 10.9%`. This estimates spare capacity from the published totals. [what3words on its address capacity](https://support.what3words.com/en/articles/1520514)
 
@@ -152,7 +157,7 @@ Use `curl.exe` in Windows PowerShell if `curl` resolves to an alias.
 | Endpoint | Behavior |
 |---|---|
 | `GET /api/name?lat=…&lon=…&accuracy=…` | Returns the name, cell center, boundaries, and GPS confidence. Accuracy defaults to 5 m and must be finite and non-negative. Longitudes wrap. |
-| `GET /api/lookup?name=…` | Returns the center and bounds for a slash-separated phrase address or a legacy compact name. Accepts case and whitespace variations. |
+| `GET /api/lookup?name=…` | Returns the center and bounds for compounds, v1 slash phrases, or compact aliases. Accepts case and whitespace variations. |
 | `POST /api/batch` | Accepts a `points` array of up to 1,000 coordinate objects. Each result includes its input index and either an address or an error. |
 | `GET /api/grid?south=…&west=…&north=…&east=…` | Returns rectangles that intersect the viewport. Bounds are `[south, west, north, east]`. |
 | `GET /api/export/geojson` and `GET /api/export/csv` | Use the same viewport parameters and export cells whose centers are inside the bounds. GeoJSON uses `[lon, lat]` point coordinates. |
@@ -161,7 +166,7 @@ Use `curl.exe` in Windows PowerShell if `curl` resolves to an alias.
 
 For viewport requests, set `west > east` to cross the antimeridian. The grid and exports return up to 3,000 cells and indicate whether results were truncated. CSV exposes this via `X-Truncated`.
 
-API responses, GeoJSON properties, and CLI JSON use `name` for the phrase address and `compact_name` for its legacy alias. CSV exports the phrase address in its `name` column. The Python library exposes `lat_lon_to_phrase_name` for phrase addresses and accepts either format in `name_to_lat_lon`.
+API responses, GeoJSON properties, and CLI JSON use `name` for the canonical v2 compound address. Encoding/lookup JSON also includes `legacy_phrase_name`, `compact_name`, and `address_version`. CSV exports the compound address in its `name` column. The Python library exposes `lat_lon_to_address` for v2, retains `lat_lon_to_phrase_name` for v1, and accepts all formats in `name_to_lat_lon`.
 
 ## Configuration and tests
 
@@ -179,6 +184,6 @@ The tests cover encoding and decoding, dictionary integrity, GPS hysteresis, API
 
 A fresh Windows virtual environment on Python 3.13.9 passed all 94 tests, Ruff, and dependency consistency checks. The published Linux CI matrix passed on Python 3.10 and 3.12. Local browser checks verified tiles, phrase lookup, and cell selection. All 97 tests passed in Linux CI, and Docker builds, HTTP smoke checks, and container health checks passed on ports 5000 and 10000. The Render demo was verified on December 2, 2026, with live tiles, phrase lookup, map clicks, and detailed cell selection.
 
-The tracker and benchmark changes passed **115 tests** and Ruff with the optional H3 dependency installed. The benchmark CI job runs all tests with optional H3 installed and replays the synthetic comparison.
+The tracker and benchmark changes passed **121 tests** and Ruff with the optional H3 dependency installed. The benchmark CI job runs all tests with optional H3 installed and replays the synthetic comparison.
 
 [MIT License](LICENSE)

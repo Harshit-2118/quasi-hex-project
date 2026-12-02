@@ -1,7 +1,7 @@
 {
   "name": "Quasi-Hex Global Namer",
   "short_name": "Quasi-Hex",
-  "description": "Turn coordinates into three reversible location phrases.",
+  "description": "Turn coordinates into three short, quirky compound names.",
   "id": "/",
   "start_url": "./",
   "scope": "./",

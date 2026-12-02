@@ -235,7 +235,7 @@
 <body>
   <div class="panel">
     <h1>Quasi-Hex Namer</h1>
-    <p class="subtitle">Three phrases for every location cell</p>
+    <p class="subtitle">Three quirky compounds. One location cell.</p>
 
     <div class="name-row">
       <div id="result" class="name-box">--.--</div>
@@ -244,7 +244,7 @@
     <div id="coords" class="coords">Click the map to begin</div>
 
     <div class="row">
-      <input type="text" id="nameInput" aria-label="Location name" placeholder="Paste a phrase address" />
+      <input type="text" id="nameInput" aria-label="Location name" placeholder="Paste a compound or legacy address" />
       <button class="primary" onclick="lookupName()">Lookup</button>
     </div>
     <button class="secondary" onclick="useMyLocation()">My Location</button>
@@ -303,7 +303,12 @@
     setGridVisible(toggle.checked);
 
     function showResult(lat, lon, name, confidence, distanceToBoundary, accuracyM, stable) {
-      document.getElementById('result').textContent = name;
+      const addressBox = document.getElementById('result');
+      addressBox.replaceChildren();
+      name.split('.').forEach((part, index) => {
+        if (index) addressBox.append(document.createTextNode('.'), document.createElement('wbr'));
+        addressBox.append(document.createTextNode(part));
+      });
       document.getElementById('coords').textContent =
         lat.toFixed(6) + ', ' + lon.toFixed(6);
 

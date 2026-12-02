@@ -65,7 +65,7 @@ def cmd_encode(args):
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(1)
 
-    name = grid.cell_index_to_phrase_name(result.cell_index)
+    name = grid.cell_index_to_address(result.cell_index)
     if args.json:
         print(json.dumps({
             "lat": args.lat,
@@ -73,6 +73,8 @@ def cmd_encode(args):
             **result.to_dict(),
             "name": name,
             "compact_name": result.name,
+            "legacy_phrase_name": grid.cell_index_to_phrase_name(result.cell_index),
+            "address_version": "v2",
         }, indent=2))
     else:
         print(f"Name: {name}")
@@ -95,11 +97,13 @@ def cmd_decode(args):
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(1)
 
-    name = grid.cell_index_to_phrase_name(index)
+    name = grid.cell_index_to_address(index)
     if args.json:
         print(json.dumps({
             "name": name,
             "compact_name": grid.cell_index_to_name(index, parts),
+            "legacy_phrase_name": grid.cell_index_to_phrase_name(index),
+            "address_version": "v2",
             "lat": lat,
             "lon": lon,
         }, indent=2))
@@ -125,6 +129,9 @@ def cmd_info(args):
         phrase_usage = f"100% ({grid.total_cells:,} assigned)"
     print(f"Phrase bank combinations: {phrase_capacity:,}")
     print(f"Phrase address-space utilization: {phrase_usage}")
+    print("Compound v2 vocabulary: 18,947 tokens")
+    print(f"Compound v2 capacity: {grid.compound_names.capacity:,} combinations")
+    print(f"Compound v2 utilization: {grid.total_cells / grid.compound_names.capacity:.5%}")
     print(f"Hysteresis: {grid.hysteresis_meters} m")
 
 

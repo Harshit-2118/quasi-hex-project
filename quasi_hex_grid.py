@@ -34,9 +34,10 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
+from compound_names import CompoundNames
 from phrase_names import PhraseNames
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 #: Bump this whenever the name dictionary changes in an incompatible way.
 #: Names are only stable within one dictionary version.
@@ -160,6 +161,7 @@ class QuasiHexGrid:
         self._row_offsets: array = array("q")
         self._build_row_table()
         self.phrase_names = PhraseNames(self.total_cells)
+        self.compound_names = CompoundNames(self.total_cells)
 
         # Caches (invalidated by save_name_parts / refresh).
         self._parts_cache: list[str] | None = None
@@ -451,9 +453,19 @@ class QuasiHexGrid:
     def name_to_cell_index(self, name: str, parts: list[str] | None = None) -> int:
         if "/" in name:
             return self.phrase_names.decode(name)
+        tokens = [token.strip() for token in name.strip().split(".")]
+        if name.strip().lower().startswith("v2:") or (len(tokens) == 3 and all(len(t) >= 9 for t in tokens)):
+            return self.compound_names.decode(name)
         if parts is None:
             parts = self.load_name_parts()
         return self._decode_name(name, parts)
+
+    def cell_index_to_address(self, index: int) -> str:
+        """Return the canonical v2 three-compound address."""
+        return self.compound_names.encode(index)
+
+    def lat_lon_to_address(self, lat: float, lon: float) -> str:
+        return self.cell_index_to_address(self.lat_lon_to_cell_index(lat, lon))
 
     def cell_index_to_phrase_name(self, index: int) -> str:
         return self.phrase_names.encode(index)

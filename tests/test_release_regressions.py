@@ -25,7 +25,7 @@ def test_batch_keeps_valid_points_and_reports_bad_rows(client):
     ]})
     assert response.status_code == 200
     results = response.get_json()["results"]
-    assert results[0]["name"].count(" / ") == 2
+    assert results[0]["name"].count(".") == 2
     assert results[0]["compact_name"] == "clamrotoparthashbubblevo"
     assert [item["index"] for item in results] == list(range(5))
     assert all("error" in item for item in results[1:])

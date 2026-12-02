@@ -77,7 +77,7 @@ def test_dwell_cli_reports_time_by_phrase_address(tmp_path):
     report = json.loads(result.stdout)
     assert report["dwell_seconds"] == 6
     assert report["skipped_gap_seconds"] == 0
-    assert report["cells"][0]["name"].count(" / ") == 2
+    assert report["cells"][0]["name"].count(".") == 2
 
 
 def test_dwell_cli_accepts_known_stop_csv(tmp_path, grid):

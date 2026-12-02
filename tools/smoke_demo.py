@@ -41,7 +41,11 @@ def check_demo(base_url, wait_seconds=90):
     for path in ("/static/map-grid.js", "/manifest.json", "/service-worker.js"):
         assert request(path)
     encoded = json.loads(request("/api/name?lat=40.7128&lon=-74.006&accuracy=5"))
-    assert encoded["name"] == "fishing walrus / merrily jumping halibut / steadily applauding boulder"
+    assert encoded["legacy_phrase_name"] == "fishing walrus / merrily jumping halibut / steadily applauding boulder"
+    assert encoded["address_version"] == "v2"
+    assert len(encoded["name"].split(".")) == 3
+    legacy = json.loads(request("/api/lookup?" + urlencode({"name": encoded["legacy_phrase_name"]})))
+    assert legacy["cell_index"] == encoded["cell_index"]
     lookup = json.loads(request("/api/lookup?" + urlencode({"name": encoded["name"]})))
     assert lookup["cell_index"] == encoded["cell_index"]
     assert lookup["cell_bounds"] == encoded["cell_bounds"]

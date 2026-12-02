@@ -232,7 +232,12 @@
         highlight = QuasiHexMap.rectangle(map, data.cell_bounds, {
           color: '#fbbf24', weight: 2.5, fillOpacity: 0.25, interactive: false,
         }).addTo(map);
-        cellBox.textContent = data.name;
+        const addressBox = cellBox;
+      addressBox.replaceChildren();
+      data.name.split('.').forEach((part, index) => {
+        if (index) addressBox.append(document.createTextNode('.'), document.createElement('wbr'));
+        addressBox.append(document.createTextNode(part));
+      });
         cellMeta.textContent = 'Confidence: ' + Math.round(data.confidence * 100) + '% · ' +
           data.distance_to_boundary_m.toFixed(1) + ' m to edge · ±' +
           data.accuracy_m.toFixed(0) + ' m assumed accuracy';

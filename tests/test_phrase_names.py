@@ -49,7 +49,7 @@ def test_custom_grid_phrase_addresses_exclude_unused_tuples():
 
 def test_api_returns_phrase_names_and_looks_up_the_legacy_alias(client):
     data = client.get("/api/name?lat=40.7128&lon=-74.006").get_json()
-    assert data["name"] == "fishing walrus / merrily jumping halibut / steadily applauding boulder"
+    assert data["legacy_phrase_name"] == "fishing walrus / merrily jumping halibut / steadily applauding boulder"
     assert data["compact_name"] == "clamrotoparthashbubblevo"
     for name in (data["name"], data["compact_name"], "clamroto.parthash.bubblevo"):
         lookup = client.get("/api/lookup", query_string={"name": name})

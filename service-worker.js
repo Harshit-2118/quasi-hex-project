@@ -10,7 +10,7 @@
  *    encoded names and map tiles must always be fresh.
  */
 
-const CACHE_NAME = "quasi-hex-v1.1.0-release";
+const CACHE_NAME = "quasi-hex-v1.2.0-compounds";
 const APP_SHELL = [
   "./",
   "./manifest.json",

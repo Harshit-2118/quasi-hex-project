@@ -1,5 +1,7 @@
 # Design Notes: Quasi-Hex Global Namer
 
+The current default address format is [three-compound v2](NAMING_V2.md). The phrase-bank math below describes preserved legacy v1.
+
 This document explains *why* the system is built the way it is — the math,
 the trade-offs, and the things a reviewer or interviewer would probably ask
 about. Timing figures are historical measurements from the reference laptop
