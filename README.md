@@ -20,19 +20,26 @@ The [animated walkthrough](screenshots/walkthrough.gif) shows phrase lookup, the
 
 ## Evaluation
 
+The tracker adds conservative stop recovery and optional **independent-stop bias calibration**. GPS-only Quasi-Hex scores are preserved. With the same known stop, calibration reduces walking misses from **21/37 to 19/37**, dwell error from **37.28% to 36.69%**, and false switches from **19 to 18**; anchored stop error stays at 0%. Persistent GPS-only stop bias remains unresolved. See [the revised comparison, rejected approaches, and r12 explanation](docs/TRACKER_IMPROVEMENTS.md).
+
 The default phrase banks use **100% of their defined address space**. The product `161 × 135,301 × 312,203` equals the default grid's **6,800,861,874,583 cells**. Address assignments reverse to the same cell indexes.
 
-The motion tracker was evaluated against fixed tracking and H3 on identical synthetic traces and two real phone recordings. Lower dwell error is better. Each grid is scored against its own reference cell assignments.
+The same adaptive motion detector and cell-switching policy now run on Quasi-Hex and H3. Every method receives identical synthetic and real GPS traces. On the two real phone recordings, the GPS-only results are:
 
-| Evaluation | Fixed Quasi-Hex | Adaptive Quasi-Hex | H3 r13, two-fix filter | H3 r12, coarser cells |
-|---|---:|---:|---:|---:|
-| Synthetic walking dwell error, seed 42 | 39.79% | 31.81% | 42.85% | 15.35% |
-| Real walking dwell error | 61.54% | 39.05% | 52.07% | 22.49% |
-| Real stop dwell error | 25.00% | 25.00% | 81.03% | 1.72% |
+| Metric | Quasi-Hex adaptive | H3 r13 adaptive | H3 r12 adaptive, coarser |
+|---|---:|---:|---:|
+| Walking cell-dwell error | 39.05% | 55.03% | 20.71% |
+| Walking wrong-cell time | 50.30% | 62.13% | 26.04% |
+| Walking mean position-to-cell-center error | 6.45 m | 5.68 m | 7.69 m |
+| Walking missed / reference transitions | 21 / 37 | 39 / 49 | 10 / 22 |
+| Walking false transitions | 20 | 35 | 10 |
+| Stop cell-dwell error | 25.00% | 59.48% | 0.00% |
 
-On the real tracks, adaptive tracking missed 21 of 37 walking transitions, compared with 32 for fixed tracking. Supplying an independently surveyed stop reduced Quasi-Hex stop dwell error to 0%, with adaptive walking misses still at 21. Fixed tracking also reached 0% stop error with the same stop information. The zero-error result depends on that extra location information. The real evaluation scores 116 stopped seconds and 169 walking seconds from two phones on one route. H3 r12's larger cells give it a different spatial scale.
+Quasi-Hex has lower walking cell-dwell error than H3 r13 on each phone and all three synthetic seeds. H3 r13 has lower mean walking center error. H3 r12 has lower native-cell dwell error at a coarser spatial scale. These metrics measure different tradeoffs, and cell areas and boundary placement differ. The real sample covers only 116 stop seconds and 169 walking seconds on one route, so it does not establish general superiority.
 
-See the [synthetic benchmark](docs/DWELL_BENCHMARK.md) and [real GPS benchmark](docs/REAL_DWELL_BENCHMARK.md) for methodology, results, limitations, data attribution, and reproduction commands.
+An independent surveyed stop reduces Quasi-Hex stop-cell error to 0%, while preserving its 21/37 walking misses. That result uses extra location information and retrospective confirmation; it is not GPS-only tracking.
+
+See the **[same-tracker comparison and improvement priorities](docs/SAME_TRACKER_BENCHMARK.md)** for per-phone results, all baselines, three seeds, source fingerprints and reproduction commands. The original [synthetic](docs/DWELL_BENCHMARK.md) and [real GPS](docs/REAL_DWELL_BENCHMARK.md) benchmark notes are retained.
 
 ## Quick start
 
@@ -102,6 +109,14 @@ python quasi_hex_cli.py dwell track.csv --stop-anchors stops.csv --json
 
 The optional stop matching uses repeated quiet fixes near a unique supplied location and reports `anchored_seconds`. The report can use later fixes to confirm an earlier part of the same stop. Moving fixes keep their tracked assignments. If only biased GPS readings are available, the tracker can still settle in a neighboring cell.
 
+For a known stop whose GPS offset may persist briefly after departure, explicitly opt in:
+
+```bash
+python quasi_hex_cli.py dwell track.csv --stop-anchors stops.csv --calibrate-stop-bias --json
+```
+
+Calibration uses six seconds of quiet GPS observations at a unique independent anchor. It expires after 60 seconds and resets on long gaps or repositioning. GNSS bias can drift, so the option is off by default. The report exposes `bias_corrected_seconds`, `uncertain_stopped_seconds`, and `stop_recoveries`.
+
 For comparisons with H3, see the [synthetic dwell benchmark](docs/DWELL_BENCHMARK.md) and [real GPS benchmark](docs/REAL_DWELL_BENCHMARK.md).
 
 ## How the addressing works
@@ -163,5 +178,7 @@ ruff check .
 The tests cover encoding and decoding, dictionary integrity, GPS hysteresis, API validation, cell geometry, viewport exports, and the CLI. The GitHub Actions workflow runs lint and tests on Linux with Python 3.10 and 3.12, plus Docker build and smoke checks.
 
 A fresh Windows virtual environment on Python 3.13.9 passed all 94 tests, Ruff, and dependency consistency checks. The published Linux CI matrix passed on Python 3.10 and 3.12. Local browser checks verified tiles, phrase lookup, and cell selection. All 97 tests passed in Linux CI, and Docker builds, HTTP smoke checks, and container health checks passed on ports 5000 and 10000. The Render demo was verified on December 2, 2026, with live tiles, phrase lookup, map clicks, and detailed cell selection.
+
+The tracker and benchmark changes passed **115 tests** and Ruff with the optional H3 dependency installed. The benchmark CI job runs all tests with optional H3 installed and replays the synthetic comparison.
 
 [MIT License](LICENSE)

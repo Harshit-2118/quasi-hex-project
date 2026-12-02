@@ -1,5 +1,7 @@
 # GPS dwell-time benchmark on real tracks
 
+The [same-tracker comparison](SAME_TRACKER_BENCHMARK.md) now runs the exact adaptive policy on H3 as well. It is the current comparison for judging grid differences. The direct and two-fix baseline results below remain reproducible.
+
 The adaptive tracker missed **21 of 37** reference walking transitions, down from **32 of 37** with fixed tracking. Both trackers made **one** false cell switch across four verified stops. This tests two smartphone recordings of one urban route.
 
 ## Data and method

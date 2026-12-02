@@ -1,5 +1,7 @@
 # GPS dwell-time benchmark
 
+The [same-tracker comparison](SAME_TRACKER_BENCHMARK.md) adds H3 fixed/adaptive tracking on these identical traces, three seeds, and the real GPS recordings. It also reports pointwise wrong-cell time and a common position-error metric. The original baselines below are retained for comparison.
+
 For the comparison on phone GPS recordings with surveyed references, see the [real GPS benchmark](REAL_DWELL_BENCHMARK.md).
 
 Run from the project root:

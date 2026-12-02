@@ -8,10 +8,12 @@ import math
 import random
 from collections import Counter, defaultdict, deque
 from dataclasses import asdict, dataclass
+from hashlib import sha256
 from pathlib import Path
 
 from quasi_hex_dwell import GPSFix, assign_fixes
 from quasi_hex_grid import QuasiHexGrid
+from tools.h3_tracking import H3TrackingGrid
 
 SITES = ((40.7128, -74.006), (51.5074, -0.1278), (12.9716, 77.5946))
 ACCURACIES_M = (1.5, 3.0, 6.0, 10.0)
@@ -70,6 +72,13 @@ def switches(cells):
             yield second, (before, after)
 
 
+def position_distance_m(first, second):
+    """Common local metre metric for reference-to-assigned-center errors."""
+    lat, lon = first
+    delta_lon = ((second[1] - lon + 180) % 360) - 180
+    return 111_320 * math.hypot(second[0] - lat, math.cos(math.radians(lat)) * delta_lon)
+
+
 @dataclass
 class Score:
     seconds: int = 0
@@ -77,12 +86,21 @@ class Score:
     false_switches: int = 0
     missed_switches: int = 0
     true_switches: int = 0
+    wrong_cell_seconds: int = 0
+    position_error_sum_m: float = 0.0
+    position_samples: int = 0
 
-    def add(self, truth, observed):
+    def add(self, truth, observed, reference_positions=None, cell_center=None):
         if len(truth) != len(observed):
             raise ValueError("truth and observed tracks must have the same length")
         # All benchmark traces use one-second fixes and the same left-hold rule as the CLI.
         self.seconds += len(truth) - 1
+        self.wrong_cell_seconds += sum(a != b for a, b in zip(truth[:-1], observed[:-1], strict=True))
+        if reference_positions is not None:
+            for point, cell in zip(reference_positions[:-1], observed[:-1], strict=True):
+                center = cell_center(cell)
+                self.position_error_sum_m += position_distance_m(point, center)
+                self.position_samples += 1
         expected_dwell, actual_dwell = Counter(truth[:-1]), Counter(observed[:-1])
         self.dwell_error_seconds += (sum((expected_dwell - actual_dwell).values())
                                      + sum((actual_dwell - expected_dwell).values())) / 2
@@ -106,14 +124,24 @@ class Score:
         self.missed_switches += expected_count - matched
 
     def to_dict(self):
-        return {**asdict(self), "dwell_error_fraction": self.dwell_error_seconds / self.seconds}
+        return {
+            **asdict(self),
+            "dwell_error_fraction": self.dwell_error_seconds / self.seconds,
+            "wrong_cell_fraction": self.wrong_cell_seconds / self.seconds,
+            "position_error_mean_m": (self.position_error_sum_m / self.position_samples
+                                      if self.position_samples else None),
+        }
 
 
 def run(seed, h3):
     config = Path(__file__).resolve().parents[1] / "config.yaml"
     grid = QuasiHexGrid.from_config(str(config), verbose=False)
     scores = {scenario: defaultdict(Score) for scenario in (*SCENARIOS, "all")}
+    adapters = {resolution: H3TrackingGrid(grid, resolution) for resolution in (12, 13)}
+    trace_hash = sha256()
     for scenario, clean, fixes in traces(seed):
+        trace_hash.update(json.dumps([scenario, clean, [asdict(f) for f in fixes]],
+                                    separators=(",", ":")).encode())
         observed = [(fix.lat, fix.lon) for fix in fixes]
         quasi_truth = [grid.lat_lon_to_cell_index(*point) for point in clean]
         candidates = {
@@ -122,18 +150,38 @@ def run(seed, h3):
                 grid, fixes, adaptive=False,
             )]),
             "Quasi-Hex adaptive": (quasi_truth, [fix.cell_index for fix in assign_fixes(grid, fixes)]),
+            "Quasi-Hex adaptive v1": (quasi_truth, [fix.cell_index for fix in assign_fixes(
+                grid, fixes, refine_stops=False,
+            )]),
         }
+        centers = dict.fromkeys(candidates, grid.cell_index_to_lat_lon)
         for resolution in (12, 13):
-            h3_truth = [h3.latlng_to_cell(*point, resolution) for point in clean]
-            h3_observed = [h3.latlng_to_cell(*point, resolution) for point in observed]
+            adapter = adapters[resolution]
+            h3_truth = [adapter.lat_lon_to_cell_index(*point) for point in clean]
+            h3_observed = [adapter.lat_lon_to_cell_index(*point) for point in observed]
             candidates[f"H3 r{resolution} direct"] = h3_truth, h3_observed
+            for adaptive, label in ((False, "fixed"), (True, "adaptive")):
+                candidates[f"H3 r{resolution} {label}"] = h3_truth, [
+                    f.cell_index for f in assign_fixes(adapter, fixes, adaptive=adaptive)
+                ]
+            candidates[f"H3 r{resolution} adaptive v1"] = h3_truth, [
+                f.cell_index for f in assign_fixes(adapter, fixes, refine_stops=False)
+            ]
             if resolution == 13:
                 candidates["H3 r13 two-fix"] = h3_truth, list(confirmed_track(h3_observed))
+            for method in candidates:
+                if method.startswith(f"H3 r{resolution} "):
+                    centers[method] = adapter.cell_index_to_lat_lon
         for method, (truth, estimate) in candidates.items():
-            scores[scenario][method].add(truth, estimate)
-            scores["all"][method].add(truth, estimate)
+            scores[scenario][method].add(truth, estimate, clean, centers[method])
+            scores["all"][method].add(truth, estimate, clean, centers[method])
     return {
         "seed": seed,
+        "trace_sha256": trace_hash.hexdigest(),
+        "tracker": {"stopped_buffer_m": grid.hysteresis_meters,
+                    "policy": "quiet-stop-recovery-v2",
+                    "moving_buffer_m": grid.hysteresis_meters * 0.25,
+                    "teleport_base_m": 3 * grid.hex_height},
         "h3_versions": h3.versions(),
         "traces": len(SCENARIOS) * len(SITES) * len(ACCURACIES_M),
         "results": [{"scenario": scenario, "method": method, **score.to_dict()}
@@ -157,9 +205,11 @@ def main():
         print(json.dumps(report, indent=2))
         return
     print(f"Seed {report['seed']} | {report['traces']} synthetic traces | H3 {report['h3_versions']}")
-    print(f"{'Scenario':<13} {'Method':<18} {'Dwell error':>11} {'False':>8} {'Missed':>8} {'True':>8}")
+    print(f"{'Scenario':<13} {'Method':<18} {'Dwell error':>11} {'Wrong time':>11} "
+          f"{'Center m':>9} {'False':>8} {'Missed':>8} {'True':>8}")
     for row in report["results"]:
         print(f"{row['scenario']:<13} {row['method']:<18} {row['dwell_error_fraction']:>11.2%} "
+              f"{row['wrong_cell_fraction']:>11.2%} {row['position_error_mean_m']:>9.2f} "
               f"{row['false_switches']:>8} {row['missed_switches']:>8} {row['true_switches']:>8}")
 
 

@@ -4,6 +4,7 @@ import json
 from argparse import ArgumentParser
 from collections import Counter
 from datetime import datetime, timezone
+from hashlib import sha256
 from itertools import groupby
 from math import cos, hypot, isfinite, radians
 from pathlib import Path
@@ -14,10 +15,12 @@ from quasi_hex_dwell import (
     GPSFix,
     StopAnchor,
     assign_fixes,
+    calibrate_stop_bias,
     confirmed_stop_anchors,
 )
 from quasi_hex_grid import QuasiHexGrid
 from tools.benchmark_dwell import Score, confirmed_track
+from tools.h3_tracking import H3TrackingGrid
 
 PAIRS = {
     'Samsung A52': ('log_SamsungA52_20230811101903.txt', 'NMND17420010S_2023-08-11_07-29-33.pos'),
@@ -89,7 +92,7 @@ def phase_segments(android, reference):
             yield 'walk', segment, [fixed[t] for t in segment]
 
 
-def evaluate(grid, h3, android, reference, anchors=()):
+def evaluate(grid, h3, android, reference, anchors=(), anchor_mask=None):
     fixes = [GPSFix(t, *position) for t, position in android.items()]
     adaptive = list(assign_fixes(grid, fixes))
     methods = {
@@ -98,13 +101,23 @@ def evaluate(grid, h3, android, reference, anchors=()):
         'Quasi-Hex fixed': (grid.lat_lon_to_cell_index,
                            [f.cell_index for f in assign_fixes(grid, fixes, adaptive=False)]),
         'Quasi-Hex adaptive': (grid.lat_lon_to_cell_index, [f.cell_index for f in adaptive]),
+        'Quasi-Hex adaptive v1': (grid.lat_lon_to_cell_index, [
+            f.cell_index for f in assign_fixes(grid, fixes, refine_stops=False)
+        ]),
     }
+    centers = dict.fromkeys(methods, grid.cell_index_to_lat_lon)
     for res in (12, 13):
-        def h3_cell(lat, lon, resolution=res):
-            return h3.latlng_to_cell(lat, lon, resolution)
-
+        adapter = H3TrackingGrid(grid, res)
+        h3_cell = adapter.lat_lon_to_cell_index
         direct = [h3_cell(f.lat, f.lon) for f in fixes]
         methods[f'H3 r{res} direct'] = h3_cell, direct
+        for use_adaptive, label in ((False, 'fixed'), (True, 'adaptive')):
+            methods[f'H3 r{res} {label}'] = h3_cell, [
+                f.cell_index for f in assign_fixes(adapter, fixes, adaptive=use_adaptive)
+            ]
+        methods[f'H3 r{res} adaptive v1'] = h3_cell, [
+            f.cell_index for f in assign_fixes(adapter, fixes, refine_stops=False)
+        ]
         if res == 13:
             filtered = []
             start = 0
@@ -114,8 +127,12 @@ def evaluate(grid, h3, android, reference, anchors=()):
                     start = i
             filtered.extend(confirmed_track(direct[start:]))
             methods['H3 r13 two-fix'] = h3_cell, filtered
+        for name in methods:
+            if name.startswith(f'H3 r{res} '):
+                centers[name] = adapter.cell_index_to_lat_lon
 
-    matched = confirmed_stop_anchors(grid, fixes, adaptive, anchors) if anchors else {}
+    matched = (anchor_mask if anchor_mask is not None else
+               confirmed_stop_anchors(grid, fixes, adaptive, anchors) if anchors else {})
     if anchors:
         # Give every tracker the same anchor information and confirmed-stop mask.
         for name, (assign, observed) in tuple(methods.items()):
@@ -125,6 +142,7 @@ def evaluate(grid, h3, android, reference, anchors=()):
             for i, anchor in matched.items():
                 updated[i] = assign(anchor.lat, anchor.lon)
             methods[f'{name}, anchored'] = assign, updated
+            centers[f'{name}, anchored'] = centers[name]
 
     scores = {phase: {name: Score() for name in methods} for phase in ('stop', 'walk')}
     indexes = {int(fix.timestamp_s): i for i, fix in enumerate(fixes)}
@@ -133,7 +151,8 @@ def evaluate(grid, h3, android, reference, anchors=()):
         count[phase] += 1
         for name, (assign, observed) in methods.items():
             truth = [assign(*point) for point in clean]
-            scores[phase][name].add(truth, [observed[indexes[t]] for t in seconds])
+            scores[phase][name].add(truth, [observed[indexes[t]] for t in seconds],
+                                    clean, centers[name])
     return dict(count), scores
 
 
@@ -147,7 +166,11 @@ def main():
     parser.add_argument('root', type=Path, help='Extracted S2_dynamic_campus directory')
     parser.add_argument('--anchor-reference', type=Path,
                         help='Separate S1 stationary RTK .pos file for an anchored comparison')
+    parser.add_argument('--calibrate-stop-bias', action='store_true',
+                        help='Use a causal, 60-second GPS offset from the independent S1 stop')
     args = parser.parse_args()
+    if args.calibrate_stop_bias and args.anchor_reference is None:
+        parser.error('--calibrate-stop-bias requires --anchor-reference')
     try:
         import h3
     except ModuleNotFoundError as exc:
@@ -157,11 +180,18 @@ def main():
 
     config = Path(__file__).resolve().parents[1] / 'config.yaml'
     grid = QuasiHexGrid.from_config(str(config), verbose=False)
-    report = {'h3_versions': h3.versions(), 'devices': {}}
+    report = {'h3_versions': h3.versions(), 'devices': {}, 'input_sha256': {},
+              'processing': {'stop_bias_calibration': args.calibrate_stop_bias,
+                             'bias_max_age_seconds': 60.0 if args.calibrate_stop_bias else None},
+              'tracker': {'stopped_buffer_m': grid.hysteresis_meters,
+                          'policy': 'quiet-stop-recovery-v2',
+                          'moving_buffer_m': grid.hysteresis_meters * 0.25,
+                          'teleport_base_m': 3 * grid.hex_height}}
     anchors = ()
     if args.anchor_reference is not None:
         if not args.anchor_reference.is_file():
             parser.error('The independent S1 anchor reference file was not found')
+        report['input_sha256'][args.anchor_reference.name] = sha256(args.anchor_reference.read_bytes()).hexdigest()
         points = [point for point, quality in rtk_positions(args.anchor_reference).values() if quality == 1]
         if not points:
             parser.error('No ambiguity-fixed positions in the independent anchor reference')
@@ -173,14 +203,23 @@ def main():
         for file in (phone_file, rtk_file):
             if not file.is_file():
                 parser.error(f'Missing Tampere S2 file: {file.name}')
+            report['input_sha256'][file.name] = sha256(file.read_bytes()).hexdigest()
         if args.anchor_reference is not None and args.anchor_reference.samefile(rtk_file):
             parser.error('The stop anchor must come from an independent S1 recording')
         android, reference = android_fixes(phone_file), rtk_positions(rtk_file)
         if not android or not reference:
             parser.error(f'{name}: no usable GPS fixes or reference rows')
-        count, scores = evaluate(grid, h3, android, reference, anchors)
+        mask, corrected_indexes = None, ()
+        if args.calibrate_stop_bias:
+            raw = [GPSFix(t, *position) for t, position in android.items()]
+            raw_assigned = list(assign_fixes(grid, raw))
+            mask = confirmed_stop_anchors(grid, raw, raw_assigned, anchors)
+            corrected, corrected_indexes = calibrate_stop_bias(grid, raw, raw_assigned, anchors)
+            android = {f.timestamp_s: (f.lat, f.lon, f.accuracy_m) for f in corrected}
+        count, scores = evaluate(grid, h3, android, reference, anchors, mask)
         report['devices'][name] = {
             'phone_fixes': len(android), 'segments': count,
+            'bias_corrected_fixes': len(corrected_indexes),
             'scores': {phase: {method: score.to_dict() for method, score in methods.items()
                                if score.seconds} for phase, methods in scores.items()},
         }

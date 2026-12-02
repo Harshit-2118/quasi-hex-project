@@ -1,0 +1,25 @@
+{
+  "measured_date": "2026-12-02",
+  "python": "3.13.9",
+  "base_commit": "54438b283d84227158c5058d3749ebb5871821c4",
+  "h3_versions": {
+    "c": "4.5.0",
+    "python": "4.5.1"
+  },
+  "reports": {
+    "real-gps-only.json": "201570a91aba96cd480f271b0ff7cba2cfcccb18aa36f30f77956125339ab904",
+    "real-anchored.json": "0a36f398376c4921a7c1096341760da4e8478ee80c58f0865b4401d70ca5fe6b",
+    "synthetic-42.json": "a9e223844f2829f4d8f95325d16f9219f7c91ea18a0e115e86682a1e07355a64",
+    "synthetic-2026.json": "6da1ab3ea241a296252ab39410ed95cebff54855576509df7b1261e7d72095d8",
+    "synthetic-314159.json": "4d1eda3393b20534e5a4907ff7467015e0f824704b04a87eee1b4378a651978f"
+  },
+  "code_sha256": {
+    "tools/benchmark_dwell.py": "684fd5a8ae26bc4359dec752ed98dbc236ce2ed5666f168cee1070303a0e4a01",
+    "tools/benchmark_real_dwell.py": "fe2d47aec755aee99faa665e141c8dfff2144deaee091c7ce7f7e1503e1baa46",
+    "tools/h3_tracking.py": "8a71699edc8774b3690a33f4279622c4b318677488bf4ee366fb40789645daa0",
+    "quasi_hex_dwell.py": "a9b3d2eaefeb28482a5f7a59ca6f509296634ac1d1b8081a2ae6760ed8a445ea",
+    "quasi_hex_grid.py": "66bb92cf9d09a2c5c2bc49d1d333affd9bbbbc16ef2773539a60a9672708f206",
+    "config.yaml": "5ad710a5e05b136e8873cd180829ccea0b2dcaa202dbc45991133a0c081dc6a8"
+  },
+  "code_hash_encoding": "UTF-8 with LF line endings"
+}

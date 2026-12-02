@@ -163,7 +163,7 @@ def cmd_dwell(args):
                         raise ValueError(f"stop-anchor CSV line {reader.line_num}: expected numeric coordinates") from exc
         with args.csv_file.open(encoding="utf-8-sig", newline="") as stream:
             report = dwell_by_cell(grid, read_gps_csv(stream), max_gap_seconds=args.max_gap_seconds,
-                                   stop_anchors=anchors)
+                                   stop_anchors=anchors, calibrate_bias=args.calibrate_stop_bias)
     except (OSError, csv.Error) as exc:
         raise ValueError(f"cannot read GPS CSV: {exc}") from exc
 
@@ -173,6 +173,10 @@ def cmd_dwell(args):
     print(f"Dwell: {report.dwell_seconds:.3f} s across {len(report.cells)} cells "
           f"({report.uncertain_seconds:.3f} s uncertain)")
     print(f"Time classified as moving: {report.moving_seconds:.3f} s")
+    print(f"Uncertain stopped time: {report.uncertain_stopped_seconds:.3f} s")
+    print(f"Quiet stop recoveries: {report.stop_recoveries}")
+    if args.calibrate_stop_bias:
+        print(f"Time using stop-calibrated GPS: {report.bias_corrected_seconds:.3f} s")
     if args.stop_anchors is not None:
         print(f"Dwell matched to known stops: {report.anchored_seconds:.3f} s")
     print(f"Transitions: {report.transitions} ({report.uncertain_transitions} uncertain)")
@@ -245,6 +249,8 @@ def main():
         help="Skip intervals longer than this many seconds (default: %(default)s)",
     )
     dwell.add_argument("--stop-anchors", type=Path, help="Optional CSV of known stop lat/lon coordinates")
+    dwell.add_argument("--calibrate-stop-bias", action="store_true",
+                       help="Opt in to a 60-second GPS offset correction from independent stop anchors")
     dwell.set_defaults(func=cmd_dwell)
 
     args = parser.parse_args()

@@ -1,0 +1,38 @@
+{
+  "measured_date": "2026-12-02",
+  "python": "3.13.9",
+  "h3_versions": {
+    "c": "4.5.0",
+    "python": "4.5.1"
+  },
+  "checks": {
+    "identical_real_input_hashes": true,
+    "identical_real_scored_spans": true,
+    "v1_real_metrics_reproduced": true,
+    "quasi_gps_only_metrics_preserved": true,
+    "seed_42_identical_trace_hash": true,
+    "seed_42_quasi_gps_only_metrics_preserved": true,
+    "seed_2026_identical_trace_hash": true,
+    "seed_2026_quasi_gps_only_metrics_preserved": true,
+    "seed_314159_identical_trace_hash": true,
+    "seed_314159_quasi_gps_only_metrics_preserved": true
+  },
+  "reports": {
+    "real-gps-only.json": "a147c09aeec0d58e770f2ffa28292a579b7950a626268ae6a9cd2ef29ad684e5",
+    "real-anchored.json": "e56571d5e1b232ce2eebdc5e05f4b0a4aabb68c411759ee7c9847175d6a27890",
+    "real-calibrated.json": "ee0e8a659e80c2f501e0edf761114efc6a3a906e33e9c6ca72f9fd0a883bd0e3",
+    "synthetic-42.json": "d84e0e96c258c6a56f53f4ecab60dc670a818f5fa37398dadbdcfce5e939aa06",
+    "synthetic-2026.json": "36b16698d930a5fe54ae432061c382a9d8b386ff237eecbe79f8a50137eac336",
+    "synthetic-314159.json": "169d0e24fabe4174dcb1b04e07c46a58eeab594fc67296f1caed879d396e0926"
+  },
+  "code_sha256": {
+    "quasi_hex_dwell.py": "fa0c822c19fab9c9f2e23246048b03bbc95f58e1f0b575af5a6d5a0c0caeae5b",
+    "quasi_hex_grid.py": "66bb92cf9d09a2c5c2bc49d1d333affd9bbbbc16ef2773539a60a9672708f206",
+    "quasi_hex_cli.py": "e86bac8f254f5e2fe3313530488302a58b2ff16d49e346c1b565d15316a0c888",
+    "tools/h3_tracking.py": "8a71699edc8774b3690a33f4279622c4b318677488bf4ee366fb40789645daa0",
+    "tools/benchmark_dwell.py": "309c1f93b7c2969fb80a14ab46c69473eb53679a23f7a95183e28ab94e78adea",
+    "tools/benchmark_real_dwell.py": "3af2a1de8a3f5316582f2084f4a8a868a0a4ecd179a8434c623d0c16303e628d",
+    "config.yaml": "5ad710a5e05b136e8873cd180829ccea0b2dcaa202dbc45991133a0c081dc6a8"
+  },
+  "code_hash_encoding": "UTF-8 with LF line endings"
+}

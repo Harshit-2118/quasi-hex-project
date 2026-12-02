@@ -6,6 +6,20 @@ on:
   pull_request:
 
 jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install optional benchmark dependencies
+        run: pip install -r requirements-dev.txt -r requirements-benchmark.txt
+      - name: Run all tests with optional H3 installed
+        run: pytest -v
+      - name: Replay the shared synthetic trace with both grids
+        run: python -m tools.benchmark_dwell --seed 42 --json
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 15
