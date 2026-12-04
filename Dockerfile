@@ -11,7 +11,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Application code, templates, static assets and PWA files.
-COPY app.py quasi_hex_grid.py quasi_hex_cli.py quasi_hex_dwell.py phrase_names.py config.yaml gunicorn.conf.py ./
+COPY app.py quasi_hex_grid.py quasi_hex_cli.py quasi_hex_dwell.py phrase_names.py config.yaml gunicorn.conf.py runtime_evidence.py ./
 COPY compound_names.py compound_words_v2.txt ./
 COPY generate_names.py quirky_bases.txt ./
 COPY templates/ templates/
