@@ -15,10 +15,10 @@ def extract_snapshot(log_text):
             record = json.loads(line.partition(PREFIX)[2])
             snapshot = record["snapshot"]
             if record["schemaVersion"] != "1.0" or snapshot["schemaVersion"] != "1.0":
-                continue
+                raise ValueError("Unsupported runtime record version")
             return snapshot
         except (ValueError, KeyError, TypeError):
-            continue
+            raise ValueError("Latest runtime record is incomplete or unsupported; inspect deployment association") from None
     raise ValueError("No complete runtime snapshot found; no observation can be inferred")
 
 

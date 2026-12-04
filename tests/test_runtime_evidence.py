@@ -2,6 +2,8 @@ import json
 import ssl
 from types import SimpleNamespace
 
+import pytest
+
 import runtime_evidence
 from tools.extract_runtime_snapshot import extract_snapshot
 
@@ -53,7 +55,14 @@ def test_extract_latest_complete_snapshot_without_other_logs():
     second["snapshot"]["environmentId"] = "fixture:latest"
     text = "private request log\nQUANTUMSAFE_RUNTIME " + json.dumps(first)
     text += "\n[INFO] QUANTUMSAFE_RUNTIME " + json.dumps(second)
-    text += "\nQUANTUMSAFE_RUNTIME {truncated\nprivate query value"
+    text += "\nprivate query value"
     result = extract_snapshot(text)
     assert result["environmentId"] == "fixture:latest"
     assert "private" not in json.dumps(result)
+
+
+def test_extract_does_not_replace_a_truncated_latest_record_with_stale_evidence():
+    text = "QUANTUMSAFE_RUNTIME " + json.dumps(runtime_evidence.collect_runtime_evidence())
+    text += "\nQUANTUMSAFE_RUNTIME {truncated"
+    with pytest.raises(ValueError, match="Latest runtime record"):
+        extract_snapshot(text)
