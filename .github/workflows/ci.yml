@@ -48,6 +48,18 @@ jobs:
             sleep 1
           done
           exit 1
+      - name: Export actual container runtime snapshot
+        run: |
+          mkdir -p validation
+          docker logs quasi-hex > validation/container.log 2>&1
+          python3 tools/extract_runtime_snapshot.py validation/container.log validation/runtime-snapshot.json
+          docker image inspect quasi-hex:test --format '{{.Id}}' > validation/image-id.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: container-runtime-${{ matrix.container-port }}
+          path: |
+            validation/runtime-snapshot.json
+            validation/image-id.txt
       - name: Container logs
         if: always()
         run: docker logs quasi-hex
@@ -79,7 +91,16 @@ jobs:
         run: ruff check .
 
       - name: Test (pytest)
+        env:
+          QS_GUNICORN_EVIDENCE_DIR: validation/log-privacy
         run: pytest -v
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gunicorn-privacy-python-${{ matrix.python-version }}
+          path: validation/log-privacy/*.json
+          if-no-files-found: error
 
       - name: Dictionary integrity
         run: |
