@@ -39,6 +39,8 @@ jobs:
           test "$(docker inspect --format '{{.Config.User}}' quasi-hex)" = '10001:10001'
       - name: Check map routes, addressing, geometry, and validation over HTTP
         run: python3 tools/smoke_demo.py http://127.0.0.1:18080
+      - name: Check location POSTs and no-store through Gunicorn
+        run: python3 tools/smoke_location_privacy.py http://127.0.0.1:18080
       - name: Check container health probe
         run: |
           for attempt in $(seq 1 60); do
@@ -89,6 +91,13 @@ jobs:
 
       - name: Lint (ruff)
         run: ruff check .
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Browser privacy helper regressions
+        run: node --test tests/location-privacy.test.cjs
 
       - name: Test (pytest)
         env:

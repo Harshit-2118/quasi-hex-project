@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <script src="{{ url_for('static', filename='location-privacy.js') }}"></script>
   <title>Quasi-Hex Global Namer</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -279,7 +280,7 @@
   <div id="map"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="{{ url_for('static', filename='map-grid.js') }}"></script>
+  <script src="{{ url_for('static', filename='map-grid.js', v='privacy-1') }}"></script>
   <script>
 
     const map = L.map('map', {
@@ -332,13 +333,6 @@
       }
       map.setView([lat, lon], Math.max(map.getZoom(), 14));
 
-      // Update URL permalink.
-      const url = new URL(window.location);
-      url.searchParams.set('lat', lat.toFixed(6));
-      url.searchParams.set('lon', lon.toFixed(6));
-      url.searchParams.set('name', name);
-      window.history.replaceState({}, '', url);
-
     }
 
     function copyName() {
@@ -353,10 +347,10 @@
       }
     }
 
-    async function selectLocation(path, handleResult, version = ++selectionVersion) {
+    async function selectLocation(path, values, handleResult, version = ++selectionVersion) {
       requestStatus.textContent = 'Looking up location…';
       try {
-        const response = await fetch(path);
+        const response = await QuasiHexPrivacy.api(path, values);
         const data = await response.json();
         if (version !== selectionVersion) return;
         if (!response.ok) throw new Error(data.error || 'Location request failed');
@@ -368,8 +362,7 @@
     }
 
     function encodeAt(lat, lon, accuracy, version) {
-      const query = new URLSearchParams({ lat, lon, accuracy });
-      return selectLocation('/api/name?' + query, (data) => {
+      return selectLocation('/api/name', { lat, lon, accuracy }, (data) => {
         showResult(lat, lon, data.name, data.confidence,
                    data.distance_to_boundary_m, data.accuracy_m, data.stable);
       }, version);
@@ -380,7 +373,7 @@
     function lookupName() {
       const name = document.getElementById('nameInput').value.trim();
       if (!name) return;
-      selectLocation('/api/lookup?name=' + encodeURIComponent(name), (data) => {
+      selectLocation('/api/lookup', { name }, (data) => {
         showResult(data.lat, data.lon, data.name);
       });
     }
@@ -403,28 +396,35 @@
     function openHexagonView() {
       const center = map.getCenter();
       const zoom = map.getZoom();
-      const url = '/hex-view?lat=' + center.lat.toFixed(6) +
-                  '&lon=' + QuasiHexMap.wrapLongitude(center.lng).toFixed(6) +
-                  '&zoom=' + Math.max(18, Math.round(zoom)) +
-                  '&buffer_km=2';
-      window.open(url, '_blank', 'noopener');
+      QuasiHexPrivacy.openMap({
+        lat: center.lat.toFixed(6), lon: QuasiHexMap.wrapLongitude(center.lng).toFixed(6),
+        zoom: Math.max(18, Math.round(zoom)), buffer_km: 2,
+      });
+    }
+
+    async function exportViewport(format, filename) {
+      requestStatus.textContent = 'Preparing export…';
+      try {
+        await QuasiHexPrivacy.download('/api/export/' + format,
+          QuasiHexMap.viewportValues(map), filename);
+        requestStatus.textContent = '';
+      } catch (error) {
+        requestStatus.textContent = error.message;
+      }
     }
 
     function exportGeoJSON() {
-      window.open('/api/export/geojson?' + QuasiHexMap.viewportQuery(map), '_blank', 'noopener');
+      return exportViewport('geojson', 'quasi_hex_cells.geojson');
     }
 
     function exportCSV() {
-      window.open('/api/export/csv?' + QuasiHexMap.viewportQuery(map), '_blank', 'noopener');
+      return exportViewport('csv', 'quasi_hex_cells.csv');
     }
 
     // ------------------------------------------------------------------
     // Initialize from URL permalink: ?name=... or ?lat=..&lon=..
     // ------------------------------------------------------------------
-    const urlParams = new URLSearchParams(window.location.search);
-    const urlName = urlParams.get('name');
-    const urlLat = urlParams.get('lat');
-    const urlLon = urlParams.get('lon');
+    const { name: urlName, lat: urlLat, lon: urlLon } = QuasiHexPrivacy.takeInitialLocation();
 
     if (urlName) {
       document.getElementById('nameInput').value = urlName;

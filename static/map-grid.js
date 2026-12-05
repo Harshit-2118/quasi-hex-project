@@ -2,16 +2,16 @@ const QuasiHexMap = (() => {
   const minAddressZoom = 18;
   const wrapLongitude = (lon) => ((lon + 180) % 360 + 360) % 360 - 180;
 
-  function viewportQuery(map) {
+  function viewportValues(map) {
     const bounds = map.getBounds();
     const span = bounds.getEast() - bounds.getWest();
     const west = wrapLongitude(bounds.getWest());
-    return new URLSearchParams({
+    return {
       south: bounds.getSouth(),
       west: span >= 360 ? -180 : west,
       north: bounds.getNorth(),
       east: span >= 360 ? 180 : wrapLongitude(west + span),
-    });
+    };
   }
 
   function rectangle(map, bounds, options) {
@@ -72,7 +72,8 @@ const QuasiHexMap = (() => {
       pending = request;
       status.textContent = 'Loading address boundaries…';
       try {
-        const response = await fetch('/api/grid?' + viewportQuery(map), { signal: request.signal });
+        const response = await QuasiHexPrivacy.api('/api/grid', viewportValues(map),
+          { signal: request.signal });
         if (!response.ok) throw new Error('Grid request failed');
         const data = await response.json();
         if (request.signal.aborted) return;
@@ -102,5 +103,5 @@ const QuasiHexMap = (() => {
     };
   }
 
-  return { gridOverlay, rectangle, viewportQuery, wrapLongitude };
+  return { gridOverlay, rectangle, viewportValues, wrapLongitude };
 })();
