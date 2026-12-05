@@ -76,6 +76,27 @@ app.config["REVERSE_GEOCODING_ENABLED"] = (
 # --------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------- #
+@app.after_request
+def prevent_location_response_storage(response):
+    """Cover successful responses and framework errors, including legacy GETs."""
+    if request.path.startswith("/api/") or request.path in (
+        "/", "/hex-view", "/hexagon_view.html",
+    ):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
+
+def _request_values():
+    if request.method != "POST":
+        return request.args
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise ValueError("JSON object is required")
+    return data
+
+
 def result_payload(result: CellResult, lat: float | None = None, lon: float | None = None) -> dict:
     """CellResult -> JSON payload (shared by /api/name and /api/batch)."""
     payload = result.to_dict()
@@ -119,8 +140,9 @@ def _encode(values):
 
 
 def _parse_bounds():
+    values = _request_values()
     south, west, north, east = (
-        _number(request.args.get(key), key) for key in ("south", "west", "north", "east")
+        _number(values.get(key), key) for key in ("south", "west", "north", "east")
     )
     if not -90 <= south < north <= 90:
         raise ValueError("bounds must satisfy -90 <= south < north <= 90")
@@ -184,14 +206,15 @@ def index():
     return render_template("index.html")
 
 
-@app.route("/hex-view")
-@app.route("/hexagon_view.html")  # legacy alias
+@app.route("/hex-view", methods=["GET", "POST"])
+@app.route("/hexagon_view.html", methods=["GET", "POST"])  # legacy alias
 def hexagon_view():
     try:
-        lat, lon = _coordinates(request.args, default=0)
-        zoom = int(request.args.get("zoom", 18))
+        values = request.form if request.method == "POST" else request.args
+        lat, lon = _coordinates(values, default=0)
+        zoom = int(values.get("zoom", 18))
         # Accept the legacy parameter for existing links.
-        _number(request.args.get("buffer_km", 2), "buffer_km")
+        _number(values.get("buffer_km", 2), "buffer_km")
     except (TypeError, ValueError):
         return "Invalid map parameters. Use finite coordinates, an integer zoom and a finite buffer.", 400
 
@@ -206,21 +229,27 @@ def hexagon_view():
 # --------------------------------------------------------------------- #
 # JSON API
 # --------------------------------------------------------------------- #
-@app.route("/api/name")
+@app.route("/api/name", methods=["GET", "POST"])
 def api_name():
     """Encode lat/lon to a three-phrase name with confidence scoring."""
     try:
-        payload = _encode(request.args)
+        payload = _encode(_request_values())
         payload["cell_bounds"] = grid.cell_bounds(payload["cell_index"])
         return jsonify(payload)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
 
-@app.route("/api/lookup")
+@app.route("/api/lookup", methods=["GET", "POST"])
 def api_lookup():
     """Decode a phrase address or a legacy compact name."""
-    name = request.args.get("name", "").strip()
+    try:
+        name = _request_values().get("name", "")
+        if not isinstance(name, str):
+            raise ValueError("name must be a string")
+        name = name.strip()
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     if not name:
         return jsonify({"error": "name is required"}), 400
     try:
@@ -266,7 +295,7 @@ def api_batch():
     return jsonify({"results": results, "count": len(results)})
 
 
-@app.route("/api/grid")
+@app.route("/api/grid", methods=["GET", "POST"])
 def api_grid():
     """Return the exact address cell boundaries intersecting the viewport."""
     try:
@@ -276,7 +305,7 @@ def api_grid():
     return jsonify({"cells": [bounds for _, bounds, _, _ in cells], "truncated": truncated})
 
 
-@app.route("/api/export/geojson")
+@app.route("/api/export/geojson", methods=["GET", "POST"])
 def api_export_geojson():
     """Export cell centers inside the bounds as a GeoJSON FeatureCollection."""
     try:
@@ -303,7 +332,7 @@ def api_export_geojson():
     })
 
 
-@app.route("/api/export/csv")
+@app.route("/api/export/csv", methods=["GET", "POST"])
 def api_export_csv():
     """Export cell centers inside the bounds as CSV."""
     try:
@@ -322,13 +351,13 @@ def api_export_csv():
     }
 
 
-@app.route("/api/place")
+@app.route("/api/place", methods=["GET", "POST"])
 def api_place():
     """Reverse geocode coordinates when the deployment enables it."""
     if not app.config["REVERSE_GEOCODING_ENABLED"]:
         return jsonify({"error": "reverse geocoding is disabled"}), 404
     try:
-        lat, lon = _coordinates(request.args)
+        lat, lon = _coordinates(_request_values())
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify(reverse_geocode(round(lat, 6), round(lon, 6)))

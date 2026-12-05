@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <script src="{{ url_for('static', filename='location-privacy.js') }}"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quasi-Hex: Address Grid</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -193,7 +194,7 @@
   <div class="attribution">&copy; OpenStreetMap contributors</div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="{{ url_for('static', filename='map-grid.js') }}"></script>
+  <script src="{{ url_for('static', filename='map-grid.js', v='privacy-1') }}"></script>
   <script>
     const center = [{{ center_lat|tojson }}, {{ center_lon|tojson }}];
     const minZoom = {{ min_zoom }};
@@ -224,8 +225,8 @@
       cellBox.className = 'cell-box';
       cellMeta.textContent = '';
       try {
-        const query = new URLSearchParams({ lat: latlng.lat, lon: latlng.lng });
-        const response = await fetch('/api/name?' + query, { signal: request.signal });
+        const response = await QuasiHexPrivacy.api('/api/name',
+          { lat: latlng.lat, lon: latlng.lng }, { signal: request.signal });
         const data = await response.json();
         if (request.signal.aborted) return;
         if (!response.ok) throw new Error(data.error || 'Lookup failed');

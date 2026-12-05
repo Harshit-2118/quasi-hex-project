@@ -148,11 +148,24 @@ For the math, performance notes, and limitations, see [design notes](docs/DESIGN
 ## API
 
 ```bash
-curl "http://127.0.0.1:5000/api/name?lat=40.7128&lon=-74.0060&accuracy=5"
-curl --get --data-urlencode "name=fishing walrus / merrily jumping halibut / steadily applauding boulder" "http://127.0.0.1:5000/api/lookup"
+curl -H 'Content-Type: application/json' -d '{"lat":0,"lon":0,"accuracy":5}' http://127.0.0.1:5000/api/name
+curl -H 'Content-Type: application/json' -d '{"name":"magicpumpkin.wackyplum.wonkypine"}' http://127.0.0.1:5000/api/lookup
 ```
 
 Use `curl.exe` in Windows PowerShell if `curl` resolves to an alias.
+
+Prefer JSON **POST** bodies for `/api/name`, `/api/lookup`, `/api/grid`,
+`/api/export/geojson`, `/api/export/csv` and `/api/place`. Use the same parameter
+names shown below. Existing GET clients remain supported, but their query strings
+can disclose locations to URL logs/history. All `/api/*` responses (including
+errors and health) and map pages use `Cache-Control: no-store`.
+
+The browser UI uses POST bodies, opens detailed maps via form POST, and downloads
+exports from blob URLs. It no longer writes a location permalink. Incoming legacy
+links still resolve and have known location query fields removed from the current
+URL when JavaScript runs. This does not erase old history/shared links or control
+provider logs, browser form/session state or third-party map requests. See the
+[privacy patch verification and rollback](docs/LOCATION_PRIVACY.md).
 
 | Endpoint | Behavior |
 |---|---|

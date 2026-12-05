@@ -1,0 +1,174 @@
+{
+  "format": "hex-location-privacy-staging-review",
+  "reviewDateIst": "2026-12-05",
+  "observedAtUtc": "2026-12-05T03:44:43.618606+00:00",
+  "baselineCommit": "66a51549cc6e6d4754dbe265f155cb8249734a2d",
+  "scope": "Local loopback Werkzeug staging on Windows; not production or Render artifact rollback",
+  "stages": [
+    {
+      "stage": "before",
+      "legacySmoke": "passed",
+      "locationPostStatus": 405,
+      "legacyGetCacheControl": null
+    },
+    {
+      "stage": "candidate",
+      "legacySmoke": "passed",
+      "privacyHttpChecks": [
+        {
+          "path": "/api/name",
+          "method": "POST",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/name",
+          "method": "GET",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/lookup",
+          "method": "POST",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/grid",
+          "method": "POST",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/export/geojson",
+          "method": "POST",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/export/csv",
+          "method": "POST",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/batch",
+          "method": "POST",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/place",
+          "method": "POST",
+          "status": 404,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/name",
+          "method": "POST",
+          "status": 400,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/lookup",
+          "method": "POST",
+          "status": 400,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/not-a-route",
+          "method": "GET",
+          "status": 404,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/name",
+          "method": "PUT",
+          "status": 405,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/api/health",
+          "method": "GET",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/",
+          "method": "GET",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/hex-view",
+          "method": "POST",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/hexagon_view.html",
+          "method": "POST",
+          "status": 200,
+          "cacheControl": "no-store"
+        },
+        {
+          "path": "/hex-view",
+          "method": "POST",
+          "status": 400,
+          "cacheControl": "no-store"
+        }
+      ],
+      "legacyGetCacheControl": "no-store"
+    },
+    {
+      "stage": "restored-baseline",
+      "legacySmoke": "passed",
+      "locationPostStatus": 405,
+      "legacyGetCacheControl": null
+    }
+  ],
+  "databaseMigrationRequired": false,
+  "browserCheck": {
+    "client": "Chrome Windows; installed binary 158.0.8127.89",
+    "passed": [
+      "legacy name link resolves and clears current URL",
+      "main map-click encode retains clean URL",
+      "detailed map POST opens clean URL at correct center",
+      "detailed map cell lookup",
+      "grid preview toggle",
+      "CSV export saved",
+      "GeoJSON export saved"
+    ],
+    "downloadEventHook": "Timed out for CSV; file existence/content and synthetic bounds verified separately",
+    "pending": [
+      "Firefox",
+      "Safari",
+      "Edge",
+      "real iOS/Android",
+      "GPS/clipboard",
+      "PWA offline/recovery"
+    ]
+  },
+  "limits": [
+    "Legacy incoming GET links already expose their query before cleanup; no historical deletion",
+    "Client POST bodies/browser form/session state/provider retention not attested",
+    "OSM tile paths remain location-bearing third-party requests",
+    "Source rollback restores the URL/no-store gaps and requires browser reload/worker update",
+    "Final application image identity and Render HTTP boundary remain blocked"
+  ],
+  "toolchain": {
+    "python": "3.11.9",
+    "openssl": "OpenSSL 3.0.13 30 Jan 2024",
+    "server": "Werkzeug loopback WSGI"
+  },
+  "candidateSourceSha256": {
+    "app.py": "47571df2917aa3afef5a801d6fa930da1837d61804871516602e88acbc6845f4",
+    "static/location-privacy.js": "44dd7602272aeb407f84bd3bece56a80fe1ae738cea8af327b261b87e313d959",
+    "static/map-grid.js": "019d4d19c3db80ad329260ee5305c705ae78607b1b6b2d7fc9d48efe08a1116c",
+    "templates/index.html": "a65dc2cbc109c4c6e88ff8331f0b330411c53ba44ec82f7ab2debe101bdade88",
+    "templates/hexagon_view.html": "d87ee65637867be2424e02ffccbbb25be00809ddf80d665b8749457f2edb1c0d",
+    "service-worker.js": "b6d6c24bf8de27a0a05066ab514482327cb8ff0e5bdf20e4b2638cbcaed0356a",
+    "tools/smoke_location_privacy.py": "46953ed686517e8adad84103cf148e93892d8865ed7971bbf65adba483d5643a"
+  },
+  "candidateSourceHashBasis": "Committed Git blob bytes, independent of checkout newline conversion"
+}
