@@ -64,7 +64,9 @@ jobs:
           from pathlib import Path
           config = Path('validation/effective-config.txt').read_text()
           logs = Path('validation/container.log').read_text()
-          assert 'control_socket_disable = True' in config
+          settings = dict(line.split('=', 1) for line in config.splitlines() if '=' in line)
+          settings = {key.strip(): value.strip() for key, value in settings.items()}
+          assert settings.get('control_socket_disable') == 'True', 'Control socket flag not loaded'
           assert 'Starting gunicorn' in logs and 'QUANTUMSAFE_RUNTIME ' in logs
           assert 'method=POST status=200' in logs
           assert 'Control server error:' not in logs
