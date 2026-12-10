@@ -195,6 +195,10 @@ ruff check .
 
 The tests cover encoding and decoding, dictionary integrity, GPS hysteresis, API validation, cell geometry, viewport exports, and the CLI. The GitHub Actions workflow runs lint and tests on Linux with Python 3.10 and 3.12, plus Docker build and smoke checks.
 
+The unused Gunicorn management socket is disabled in the hosted/container config.
+See [control-socket tests and rollback](docs/GUNICORN_CONTROL_SOCKET.md) for the
+permission-error regression, Linux lifecycle checks and deployment verification.
+
 A fresh Windows virtual environment on Python 3.13.9 passed all 94 tests, Ruff, and dependency consistency checks. The published Linux CI matrix passed on Python 3.10 and 3.12. Local browser checks verified tiles, phrase lookup, and cell selection. All 97 tests passed in Linux CI, and Docker builds, HTTP smoke checks, and container health checks passed on ports 5000 and 10000. The Render demo was verified on December 2, 2026, with live tiles, phrase lookup, map clicks, and detailed cell selection.
 
 The tracker and benchmark changes passed **121 tests** and Ruff with the optional H3 dependency installed. The benchmark CI job runs all tests with optional H3 installed and replays the synthetic comparison.

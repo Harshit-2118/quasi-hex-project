@@ -8,6 +8,8 @@ from runtime_evidence import collect_runtime_evidence
 bind = f"0.0.0.0:{int(os.environ.get('PORT', '5000'))}"
 workers = 2
 threads = 4
+# The app does not use gunicornc; do not create an admin socket under an unwritable HOME.
+control_socket_disable = True
 accesslog = "-"
 errorlog = "-"
 # Do not persist location/address query strings, referrers, user agents or client IPs.

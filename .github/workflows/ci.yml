@@ -56,12 +56,33 @@ jobs:
           docker logs quasi-hex > validation/container.log 2>&1
           python3 tools/extract_runtime_snapshot.py validation/container.log validation/runtime-snapshot.json
           docker image inspect quasi-hex:test --format '{{.Id}}' > validation/image-id.txt
+      - name: Verify control interface is disabled in the non-root container
+        run: |
+          docker exec quasi-hex python -m gunicorn --config gunicorn.conf.py --print-config app:app > validation/effective-config.txt
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = Path('validation/effective-config.txt').read_text()
+          logs = Path('validation/container.log').read_text()
+          assert 'control_socket_disable = True' in config
+          assert 'Starting gunicorn' in logs and 'QUANTUMSAFE_RUNTIME ' in logs
+          assert 'method=POST status=200' in logs
+          assert 'Control server error:' not in logs
+          assert 'Failed to start control socket:' not in logs
+          assert 'Permission denied' not in logs
+          Path('validation/control-socket.json').write_text(json.dumps({
+              'scope': 'CI read-only non-root Docker; not Render',
+              'controlSocketDisabled': True, 'appAndPrivacySmokePassed': True,
+              'controlPermissionErrorObserved': False, 'passed': True,
+          }, indent=2) + '\n')
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: container-runtime-${{ matrix.container-port }}
           path: |
             validation/runtime-snapshot.json
             validation/image-id.txt
+            validation/control-socket.json
       - name: Container logs
         if: always()
         run: docker logs quasi-hex
@@ -88,6 +109,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
+
+      - name: Install the observed Gunicorn regression runtime
+        run: python -m pip install gunicorn==27.0.1
 
       - name: Lint (ruff)
         run: ruff check .
