@@ -1,14 +1,14 @@
 # Quasi-Hex Global Namer
 
-Quasi-Hex turns coordinates into three short, quirky compound names. For example, `40.7128, -74.0060` becomes **`cheddarpuma.happyonyx.toffeelantern`**. Names reverse to the same address cell. The older eight-word phrase and compact aliases still resolve exactly. See [naming v2 and compatibility](docs/NAMING_V2.md).
+Quasi-Hex gives each of 6.8 trillion grid cells a reversible three-word address. For example, `40.7128, -74.0060` becomes **`cheddarpuma.happyonyx.toffeelantern`**. Decoding identifies the cell and its center. It cannot recover the precise point inside the cell. [Legacy phrases and compact aliases still work](docs/NAMING_V2.md).
+
+**Check the pin after typing an address.** The vocabulary contains 2,330 pairs of valid words that differ by one letter. For example, replacing `bongolion` with `bongoloon` in `bongolion.happyonyx.toffeelantern` produces a valid address for a different cell.
 
 The Python encoder and bundled SQLite dictionary work locally without an API key. A Flask API and two Leaflet map views expose the same locations and boundaries. The encoder reports how close a GPS fix is to a cell edge, and a stateful tracking encoder can hold the previous name through small jumps at a boundary.
 
 ## Demo
 
-The hosted demo currently uses legacy v1 naming; this repository's default is compound v2. Auto-deploy is off, so publishing code does not update the hosted demo.
-
-**[Try the live demo](https://quasi-hex-demo.onrender.com)** — click the map or look up a phrase address.
+**[Try the hosted v1 map](https://quasi-hex-demo.onrender.com)** to look up legacy phrases. For the three-word example above, [run v2 locally](#quick-start). Automatic deployment is off. The two versions use the same grid.
 
 [Deploy a free live demo on Render](https://render.com/deploy?repo=https://github.com/Harshit-2118/quasi-hex-project). See [deployment instructions and verification](docs/DEPLOYMENT.md). The Free plan sleeps when idle, so a first visit can take time to wake the service.
 
@@ -75,6 +75,7 @@ Use the Python executable from your virtual environment for these commands:
 
 ```bash
 python quasi_hex_cli.py encode 40.7128 -74.0060 --accuracy 5 --json
+python quasi_hex_cli.py decode "cheddarpuma.happyonyx.toffeelantern" --json
 python quasi_hex_cli.py decode "fishing walrus / merrily jumping halibut / steadily applauding boulder" --json
 python quasi_hex_cli.py info
 ```
