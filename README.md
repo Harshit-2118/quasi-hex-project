@@ -205,3 +205,5 @@ A fresh Windows virtual environment on Python 3.13.9 passed all 94 tests, Ruff, 
 The tracker and benchmark changes passed **121 tests** and Ruff with the optional H3 dependency installed. The benchmark CI job runs all tests with optional H3 installed and replays the synthetic comparison.
 
 [MIT License](LICENSE)
+
+[View this project in Harshit Upadhyay’s portfolio](https://harshit-2118.github.io/#quasi-hex-project)
